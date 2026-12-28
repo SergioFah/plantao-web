@@ -129,7 +129,7 @@ function Resolver({ simulado, aoFinalizar }: { simulado: Dados; aoFinalizar: () 
 
   const corrigida = estudo && respondida
   const cor = (id: number, gabarito?: string | null) =>
-    !respostas.has(id) ? '' : !estudo ? ' feita' : respostas.get(id) === gabarito ? ' feita' : ' errada'
+    !respostas.has(id) ? '' : !estudo ? ' feita' : respostas.get(id) === gabarito ? ' acertou' : ' errada'
 
   return (
     <div className="resolver">

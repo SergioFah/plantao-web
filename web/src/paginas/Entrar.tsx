@@ -2,25 +2,6 @@ import { useState, type FormEvent } from 'react'
 import { mensagemDeErro } from '../auth'
 import { supabase } from '../supabase'
 
-const MARCAS = 'CADBEBDACEABDCEDBAECDABECBDAEC'.split('')
-
-function FolhaDeRespostas() {
-  return (
-    <div className="folha" aria-hidden="true">
-      {MARCAS.map((certa, i) => (
-        <div className="linha" key={i}>
-          <b>{i + 1}</b>
-          {['A', 'B', 'C', 'D', 'E'].map((l) => (
-            <span key={l} className={l === certa ? 'bolha cheia' : 'bolha'} style={{ '--i': i } as React.CSSProperties}>
-              {l}
-            </span>
-          ))}
-        </div>
-      ))}
-    </div>
-  )
-}
-
 export function Entrar() {
   const [indo, setIndo] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
@@ -40,10 +21,9 @@ export function Entrar() {
 
   return (
     <main className="entrar">
-      <FolhaDeRespostas />
       <section>
-        <h1>Plantão</h1>
-        <p>Questões de residência médica comentadas, alternativa por alternativa.</p>
+        <h1>{import.meta.env.VITE_NOME}</h1>
+        <p>Questões de residência médica comentadas.</p>
         <form onSubmit={enviar}>
           <label>E-mail<input name="email" type="email" autoComplete="username" required /></label>
           <label>Senha<input name="senha" type="password" autoComplete="current-password" required /></label>

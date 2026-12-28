@@ -1,6 +1,6 @@
-# Plantão
+# Anamnese
 
-Banco de questões de residência médica comentadas. O nome é provisório: está em `web/index.html`, `web/src/App.tsx` e `web/src/paginas/Entrar.tsx`.
+Banco de questões de residência médica comentadas. O nome exibido fica em `web/vite.config.ts`; o repositório e o projeto no Supabase ainda se chamam `plantao`.
 
 | Pasta | O que é |
 |---|---|

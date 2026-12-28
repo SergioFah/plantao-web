@@ -26,7 +26,7 @@ export function App() {
   return (
     <>
       <header className="topo">
-        <NavLink to="/" className="marca">Plantão</NavLink>
+        <NavLink to="/" className="marca">{import.meta.env.VITE_NOME}</NavLink>
         <nav aria-label="Principal">
           <NavLink to="/" end>Simulados</NavLink>
           <NavLink to="/desempenho">Desempenho</NavLink>
