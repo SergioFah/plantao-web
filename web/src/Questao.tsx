@@ -1,4 +1,5 @@
 import { corDaArea } from './cores'
+import { Figuras } from './Figuras'
 import { HABILIDADES } from './formato'
 import type { QuestaoSimulado } from './supabase'
 
@@ -20,6 +21,7 @@ export function Questao({ questao: q, marcada, corrigida, aoMarcar }: Props) {
         </p>
       )}
       <p className="enunciado">{q.enunciado}</p>
+      <Figuras imagens={q.imagens} />
       <fieldset className="alternativas" disabled={corrigida}>
         <legend className="oculto">Alternativas</legend>
         {q.alternativas.map((a) => {

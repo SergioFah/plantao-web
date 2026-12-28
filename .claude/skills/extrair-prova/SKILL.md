@@ -1,6 +1,6 @@
 ---
 name: extrair-prova
-description: Transforma PDFs de provas de múltipla escolha (residência médica, concursos, títulos de especialista) e seus gabaritos em um questoes.json validado, com justificativa para cada alternativa, tema e habilidade, pronto para importar no sistema de simulados. Use sempre que o usuário enviar uma prova ou gabarito em PDF, pedir para extrair, cadastrar, importar ou comentar questões, popular o banco de questões, ou atualizar uma prova já extraída com o gabarito definitivo, mesmo que não cite a skill nem JSON.
+description: Transforma PDFs de provas de múltipla escolha (residência médica, concursos, títulos de especialista) e seus gabaritos em um .zip validado (questoes.json e imagens), com justificativa para cada alternativa, tema e habilidade, pronto para enviar na tela Importar do sistema de simulados. Use sempre que o usuário enviar uma prova ou gabarito em PDF, pedir para extrair, cadastrar, importar ou comentar questões, popular o banco de questões, ou atualizar uma prova já extraída com o gabarito definitivo, mesmo que não cite a skill nem JSON.
 ---
 
 # Extrair prova
@@ -72,7 +72,9 @@ Especialidade sem lista de temas: proponha uma ao usuário antes de analisar. Os
 python3 scripts/montar.py provas/<slug>
 ```
 
-Gera `questoes.json` (contrato em `references/questoes.schema.json`) e `relatorio.md`. Se houver imagens, a importação precisa também da pasta `imagens/`.
+Gera `questoes.json` (contrato em `references/questoes.schema.json`), `relatorio.md` e `<slug>.zip`, que junta o `questoes.json` e as imagens usadas.
+
+**A entrega é o `<slug>.zip`:** o usuário envia esse arquivo na tela Importar do site, sem descompactar. Entregue-o como arquivo, se o ambiente permitir, e informe o caminho completo. Não monte o .zip à mão nem mude o conteúdo depois; se algo mudar, rode `montar.py` de novo.
 
 Diga ao usuário: quantas questões, anuladas, situação do gabarito, quais questões têm ressalva e se as justificativas usaram material de apoio ou só conhecimento geral. Lembre que todas saem como `nao_revisada`.
 

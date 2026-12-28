@@ -11,6 +11,8 @@ update perfis set papel = 'admin', status = 'ativo' where email = 'admin@teste';
 update perfis set status = 'ativo' where email in ('ativo@teste', 'outro@teste');
 update perfis set status = 'bloqueado', papel = 'admin' where email = 'bloqueado@teste';
 
+insert into storage.buckets (id) values ('outro');
+insert into storage.objects (bucket_id, name) values ('questoes', 'outra-prova/' || repeat('a', 64) || '.png');
 create schema t;
 grant usage on schema t to anon, authenticated;
 create table t.json (d jsonb);
@@ -31,6 +33,8 @@ begin
 end $$;
 create function t.igual(a anyelement, b anyelement, msg text) returns void language plpgsql as $$
 begin if a is distinct from b then raise exception 'FALHOU: % (veio %, esperado %)', msg, a, b; end if; end $$;
+create function t.com_imagem(letra text) returns jsonb language sql as $$
+  select jsonb_set(d, '{questoes,1,imagens}', jsonb_build_array(jsonb_build_object('arquivo', d #>> '{prova,slug}' || '/' || repeat(letra, 64) || '.png', 'descricao', 'figura'))) from t.json $$;
 grant execute on all functions in schema t to anon, authenticated;
 
 select t.igual((select status || papel from perfis where email = 'pendente@teste'), 'pendentealuno', 'conta nova nasce pendente');
@@ -66,18 +70,41 @@ select t.igual((select (status_revisao, revisado_por is null)::text from questoe
 select t.nega($$select importar_prova(jsonb_set(d, '{questoes,5,tema}', '"humor/inventado"'), false) from t.json$$, 'tema inexistente');
 select t.nega($$select importar_prova(d #- '{questoes,3}', false) from t.json$$, 'arquivo sem uma questão que já existe');
 select t.nega($$select importar_prova(jsonb_set(d, '{questoes,79,habilidade}', '"x"'), false) from t.json$$, 'habilidade inválida');
-select t.nega($$select importar_prova(jsonb_set(d, '{questoes,3,imagens}', '[{"arquivo":"a","descricao":"b"}]'), false) from t.json$$, 'imagem sem suporte');
+select t.nega($$select importar_prova(jsonb_set(d, '{questoes,3,imagens}', '[{"arquivo":"imagens/q004-1.png","descricao":"figura"}]'), false) from t.json$$, 'imagem fora do Storage');
+select t.nega($$select importar_prova(jsonb_set(d, '{questoes,3,imagens}', jsonb_build_array(jsonb_build_object('arquivo', 'outra-prova/' || repeat('a', 64) || '.png', 'descricao', 'figura'))), false) from t.json$$, 'imagem de outra prova');
 select t.nega($$select importar_prova(jsonb_set(d, '{versao_schema}', '"2.0"'), false) from t.json$$, 'versão desconhecida');
+
+-- imagens: enviar antes, importar depois; trocar a imagem refaz a revisão
+select t.igual((importar_prova(t.com_imagem('a')) -> 'imagem_mudou'), '[2]'::jsonb, 'prévia avisa imagem nova');
+select t.nega($$select importar_prova(t.com_imagem('a'), false)$$, 'imagem que não foi enviada');
+insert into storage.objects (bucket_id, name) select 'questoes', d #>> '{prova,slug}' || '/' || repeat(l, 64) || '.png' from t.json, unnest(array['a', 'b']) l;
+select importar_prova(t.com_imagem('a'), false) \g /dev/null
+select t.igual((select jsonb_array_length(imagens) from questoes where numero = 2), 1, 'imagem gravada');
+update questoes set status_revisao = 'aprovada' where numero = 2;
+select t.igual(importar_prova(t.com_imagem('a')) ->> 'revisoes_preservadas', '1', 'mesma imagem preserva revisão');
+select t.igual(importar_prova(t.com_imagem('b')) -> 'revisoes_refazer', '[2]'::jsonb, 'imagem nova refaz revisão');
+select t.nega($$insert into storage.objects (bucket_id, name) values ('outro', 'x')$$, 'admin enviar para outra área');
+select t.nega($$delete from storage.objects$$, 'admin apagar imagem');
+select t.nega($$update storage.objects set name = 'x'$$, 'admin trocar imagem');
 
 -- admin gerencia os outros, não a si mesmo
 select t.igual((select count(*) from perfis), 5::bigint, 'admin vê todos os perfis');
 select t.nega($$update perfis set papel = 'aluno' where email = 'admin@teste'$$, 'admin se rebaixar');
 select t.nega($$update perfis set email = 'x' where email = 'ativo@teste'$$, 'admin trocar e-mail');
 
+-- imagens no simulado: a descrição só aparece quando a questão pode ser corrigida
+create temp table fig as select m as modo, criar_simulado(m, 'figura', array[(select id from questoes where numero = 2)]) as id from unnest(array['estudo', 'prova']) m;
+select t.igual((select abrir_simulado(id) #>> '{questoes,0,imagens,0,descricao}' from fig where modo = 'estudo'), 'figura', 'estudo mostra a descrição');
+select t.igual((select abrir_simulado(id) #> '{questoes,0,imagens,0}' ? 'arquivo' from fig where modo = 'prova'), true, 'prova traz a imagem');
+select t.igual((select abrir_simulado(id) #> '{questoes,0,imagens,0}' ? 'descricao' from fig where modo = 'prova'), false, 'prova não entrega a descrição');
+delete from simulados where id in (select id from fig);
+
 -- aluno ativo lê, não escreve nem se promove
 select t.como('b');
 select t.igual((select count(*) from questoes), 80::bigint, 'ativo lê questões');
 select t.igual((select count(*) from perfis), 1::bigint, 'ativo só vê o próprio perfil');
+select t.igual((select count(*) from storage.objects), 3::bigint, 'ativo vê imagens');
+select t.nega($$insert into storage.objects (bucket_id, name) values ('questoes', 'x')$$, 'ativo enviar imagem');
 select t.nega($$update perfis set papel = 'admin' where email = 'ativo@teste'$$, 'ativo virar admin');
 select t.nega($$update questoes set gabarito = 'A'$$, 'ativo alterar questão');
 select t.nega($$delete from questoes$$, 'ativo apagar questões');
@@ -141,11 +168,11 @@ select t.igual((select (total, acertos)::text from simulados_resumo), '(18,9)', 
 
 -- pendente e bloqueado (mesmo com papel admin) não veem nada
 select t.como('c');
-select t.igual((select count(*) from questoes) + (select count(*) from provas) + (select count(*) from provas_resumo) + (select count(*) from temas), 0::bigint, 'pendente não lê conteúdo');
+select t.igual((select count(*) from questoes) + (select count(*) from provas) + (select count(*) from provas_resumo) + (select count(*) from temas) + (select count(*) from storage.objects), 0::bigint, 'pendente não lê conteúdo');
 select t.igual((select status from perfis), 'pendente', 'pendente vê o próprio status');
 select t.nega($$update perfis set status = 'ativo'$$, 'pendente se aprovar');
 select t.como('d');
-select t.igual((select count(*) from questoes) + (select count(*) from provas_resumo), 0::bigint, 'bloqueado não lê');
+select t.igual((select count(*) from questoes) + (select count(*) from provas_resumo) + (select count(*) from storage.objects), 0::bigint, 'bloqueado não lê');
 select t.nega($$select importar_prova(d, false) from t.json$$, 'admin bloqueado importar');
 select t.nega($$update perfis set status = 'ativo'$$, 'bloqueado se desbloquear');
 select t.nega($$insert into simulados (modo, descricao) values ('prova', 'x')$$, 'bloqueado criar simulado');
@@ -158,7 +185,7 @@ select t.igual((select count(*) from simulados), 0::bigint, 'suspenso perde o pr
 -- sem login
 set role anon;
 select set_config('request.jwt.claims', '', false) \g /dev/null
-select t.nega('select * from ' || x, 'anônimo ler ' || x) from unnest(array['perfis','temas','provas','questoes','provas_resumo','simulados','simulado_questoes','simulados_resumo']) x;
+select t.nega('select * from ' || x, 'anônimo ler ' || x) from unnest(array['perfis','temas','provas','questoes','provas_resumo','simulados','simulado_questoes','simulados_resumo','storage.objects']) x;
 select t.nega($$select importar_prova(d) from t.json$$, 'anônimo importar');
 select t.nega('select ' || f, 'anônimo ' || f) from unnest(array['mapa_questoes()', 'desempenho()', 'abrir_simulado(1)', 'finalizar_simulado(1)', $$criar_simulado('prova', 'x', '{1}')$$]) f;
 

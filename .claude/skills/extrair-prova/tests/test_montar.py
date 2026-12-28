@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).parent.parent / "scripts" / "montar.py"
@@ -71,6 +72,29 @@ class Montar(unittest.TestCase):
         self.assertEqual(d["questoes"][0]["alternativas"][0]["texto"], "texto certo", r.stdout)
         r, d = self.rodar([analise(1), analise(2)], {"correcoes.json": [{**ok[0], "de": "nao existe"}]})
         self.assertIsNone(d)
+
+    def test_zip_pronto_para_importar(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t)
+            (p / "analise").mkdir()
+            (p / "imagens").mkdir()
+            b = base()
+            b["questoes"][0]["imagens"] = [{"arquivo": "imagens/q001-1.png", "descricao": None}]
+            (p / "prova.base.json").write_text(json.dumps(b))
+            (p / "analise" / "lote-01.json").write_text(json.dumps(
+                [analise(1, descricoes_imagens={"imagens/q001-1.png": "Figura de teste"}), analise(2)]))
+            (p / "imagens" / "sobra.png").write_bytes(b"x")
+            rodar = lambda: subprocess.run([sys.executable, str(SCRIPT), t], capture_output=True, text=True)
+            r = rodar()
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("Falta o arquivo imagens/q001-1.png", r.stdout)
+            self.assertFalse((p / "prova-teste.zip").exists())
+            (p / "imagens" / "q001-1.png").write_bytes(b"png")
+            r = rodar()
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            with zipfile.ZipFile(p / "prova-teste.zip") as z:
+                self.assertEqual(z.namelist(), ["questoes.json", "imagens/q001-1.png"])
+                self.assertEqual(z.read("questoes.json"), (p / "questoes.json").read_bytes())
 
 
 if __name__ == "__main__":

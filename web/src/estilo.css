@@ -176,6 +176,9 @@ legend { font-size: 1.15rem; font-weight: 600; padding: 0; margin-bottom: 6px; }
 .questao { margin-bottom: 24px; }
 .enunciado { white-space: pre-line; font-size: 1.125rem; line-height: 1.65; margin: 10px 0 22px; }
 .alternativas { display: grid; gap: 10px; }
+.figura { margin: 0 0 20px; }
+.figura img { display: block; max-width: 100%; max-height: 70vh; background: #fff; border: 1px solid var(--regua); border-radius: 10px; }
+.figura .vazia { display: grid; place-items: center; min-height: 160px; padding: 16px; border: 1px dashed var(--borda); border-radius: 10px; }
 .alternativa { background: var(--placa); border: 1px solid var(--regua); border-radius: 14px; padding: 6px 14px; transition: border-color 0.15s, background-color 0.15s; }
 .alternativa:not(.certa, .errada):has(:checked) { border-color: var(--destaque); box-shadow: inset 0 0 0 1px var(--destaque); background: color-mix(in srgb, var(--destaque) 9%, var(--papel)); }
 .alternativa:not(.certa, .errada):has(input:enabled):hover { border-color: var(--destaque); }

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
+import { Figuras } from '../Figuras'
 import { HABILIDADES, plural } from '../formato'
 import { Questao } from '../Questao'
 import { useSessao } from '../sessao'
@@ -157,6 +158,7 @@ function Editor({ questao: q, temas, aoSalvar, aoCancelar }: { questao: QuestaoB
   return (
     <form className="editor" onSubmit={salvar}>
       <label>Enunciado<textarea name="enunciado" defaultValue={q.enunciado} required /></label>
+      <Figuras imagens={q.imagens} />
       {q.alternativas.map((a) => (
         <fieldset key={a.letra}>
           <legend>Alternativa {a.letra}{a.letra === gabarito && ' (certa)'}</legend>

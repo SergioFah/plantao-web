@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { strToU8, zipSync } from 'fflate'
 import pg from 'pg'
 import { chromium } from 'playwright-core'
 import { build, preview } from 'vite'
@@ -301,6 +302,89 @@ try {
   await entrar(vista, 'admin@teste.com', 'senha-da-ana')
   await vista.getByRole('link', { name: 'Desempenho' }).click()
   await vista.getByText('aparecem aqui depois das primeiras respostas').waitFor()
+
+  // Prova com imagens: pede as que faltam, envia, grava e mostra
+  const comFigura = JSON.parse(readFileSync(jsonProva))
+  comFigura.prova.slug = 'prova-com-figura'
+  comFigura.prova.nome = 'Prova com figura'
+  comFigura.questoes = comFigura.questoes.slice(0, 3)
+  for (const q of comFigura.questoes) q.chave = q.chave.replace(/^.*-q/, 'prova-com-figura-q')
+  comFigura.questoes[1].imagens = [{ arquivo: 'imagens/q002-1.png', descricao: 'Traçado de eletroencefalograma' }]
+  comFigura.questoes[2].imagens = [{ arquivo: 'imagens/q003-1.png', descricao: 'Corte de ressonância' }]
+  const png = (cor) => vista.evaluate((c) => { const t = document.createElement('canvas'); t.width = 900; t.height = 360; const x = t.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 360); x.strokeStyle = c; x.lineWidth = 3; x.beginPath(); for (let i = 0; i < 900; i++) x.lineTo(i, 180 + 90 * Math.sin(i / 14) * Math.sin(i / 90)); x.stroke(); return t.toDataURL('image/png').split(',')[1] }, cor).then((b) => Buffer.from(b, 'base64'))
+  const figura = async (name, cor) => ({ name, mimeType: 'image/png', buffer: await png(cor) })
+  const arquivoJson = { name: 'questoes.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(comFigura)) }
+  const seletor = vista.locator('input[type=file]')
+  await vista.getByRole('link', { name: 'Importar', exact: true }).click()
+  await seletor.setInputFiles([{ name: 'q002-1.gif', mimeType: 'image/gif', buffer: Buffer.from('x') }])
+  await vista.getByText('Envie o .zip gerado pela skill.').waitFor()
+  await seletor.setInputFiles([arquivoJson, await figura('q002-1.png', '#111')])
+  await vista.getByText('Falta 1: q003-1.png').waitFor()
+  await vista.screenshot({ path: join(fotos, 'importar-imagens.png') })
+  await seletor.setInputFiles([await figura('q003-1.png', '#a00')])
+  await titulo(vista, 'Conferir antes de importar')
+  assert.equal(api.arquivos.size, 0, 'prévia enviou imagem')
+  api.falharEnvio.ligado = true
+  await vista.getByRole('button', { name: 'Importar 3 questões' }).click()
+  await vista.getByText('A prova não foi gravada.').waitFor()
+  assert.equal((await api.pool.query('select count(*)::int n from provas')).rows[0].n, 1, 'gravou sem as imagens')
+  api.falharEnvio.ligado = false
+  const pacote = (arquivos) => ({ name: 'prova-com-figura.zip', mimeType: 'application/zip', buffer: Buffer.from(zipSync(arquivos)) })
+  const conteudo = { 'questoes.json': strToU8(JSON.stringify(comFigura)), 'imagens/q002-1.png': await png('#111'), 'imagens/q003-1.png': await png('#a00') }
+  await seletor.setInputFiles([{ name: 'x.zip', mimeType: 'application/zip', buffer: Buffer.from('quebrado') }])
+  await vista.getByText('não deu para abrir o .zip').waitFor()
+  await seletor.setInputFiles([pacote({ 'outro.json': strToU8('{}') })])
+  await vista.getByText('não tem o questoes.json').waitFor()
+  await seletor.setInputFiles([pacote({ 'a/questoes.json': strToU8('{}'), 'b/questoes.json': strToU8('{}') })])
+  await vista.getByText('tem mais de uma prova').waitFor()
+  // O .zip da skill e, depois, a pasta inteira compactada à mão: a segunda vez encontra as imagens já enviadas
+  const pasta = { 'p/prova.base.json': strToU8('{}'), 'p/relatorio.md': strToU8('x'), '__MACOSX/p/._q002-1.png': strToU8('x'),
+    ...Object.fromEntries(Object.entries(conteudo).map(([n, d]) => [`p/${n}`, d])) }
+  for (const [zip, botaoFinal] of [[conteudo, 'Importar 3 questões'], [pasta, 'Atualizar prova']]) {
+    await seletor.setInputFiles([pacote(zip)])
+    await vista.getByRole('button', { name: botaoFinal }).click()
+    await titulo(vista, 'Prova importada')
+    await vista.getByRole('button', { name: 'Importar outra' }).click()
+  }
+  assert.equal(api.arquivos.size, 2)
+  await seletor.setInputFiles([arquivoJson, await figura('q002-1.png', '#0a0'), await figura('q003-1.png', '#a00')])
+  await vista.getByText('Mudou a imagem: 2').waitFor()
+  await vista.getByRole('button', { name: 'Cancelar' }).click()
+  await vista.getByRole('link', { name: 'Provas', exact: true }).click()
+  await vista.getByRole('link', { name: 'Prova com figura' }).click()
+  await titulo(vista, 'Prova com figura')
+  await vista.locator('.comentada summary').nth(0).click()
+  await vista.getByText('Resposta certa').waitFor()
+  assert.equal(await vista.locator('.figura').count(), 0, 'questão 1 não tem figura')
+  await vista.locator('.comentada summary').nth(1).click()
+  const carregou = () => vista.waitForFunction(() => document.querySelector('.figura img')?.naturalWidth === 900)
+  await vista.getByAltText('Traçado de eletroencefalograma').waitFor()
+  await carregou()
+  await foto(vista, 'questao-com-figura')
+  await vista.setViewportSize({ width: 390, height: 844 })
+  await semRolagemLateral(vista)
+  await vista.setViewportSize({ width: 1280, height: 800 })
+  await vista.locator('.comentada').nth(1).getByRole('button', { name: 'Editar' }).click()
+  await vista.locator('.editor').getByAltText('Traçado de eletroencefalograma').waitFor()
+
+  // Modo prova: a figura aparece, a descrição só depois de finalizar
+  const idFigura = (await api.pool.query(`select id from questoes where chave = 'prova-com-figura-q002'`)).rows[0].id
+  const idSimulado = (await vista.evaluate(async ([api, questao]) => {
+    const token = JSON.parse(localStorage.getItem('sb-127-auth-token')).access_token
+    const r = await fetch(`${api}/rest/v1/rpc/criar_simulado`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: JSON.stringify({ p_modo: 'prova', p_descricao: 'Figura', p_questoes: [questao] }) })
+    return r.json()
+  }, [`http://127.0.0.1:${API}`, Number(idFigura)]))
+  const comImagem = vista.waitForResponse((r) => r.url().includes('abrir_simulado') && r.request().method() === 'POST')
+  await vista.goto(`${URL_WEB}/simulado/${idSimulado}`)
+  assert.doesNotMatch(await (await comImagem).text(), /eletroencefalograma/)
+  await vista.getByAltText('Imagem 1 da questão').waitFor()
+  await carregou()
+  await foto(vista, 'prova-com-figura')
+  vista.on('dialog', (d) => void d.accept())
+  await vista.getByRole('button', { name: 'Finalizar' }).click()
+  await titulo(vista, '0% de acerto')
+  await vista.locator('.comentada summary').click()
+  await vista.getByAltText('Traçado de eletroencefalograma').waitFor()
 
   // Suspenso perde o acesso
   await admin.getByRole('button', { name: 'Suspender' }).click()

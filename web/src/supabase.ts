@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import type { Imagem } from './Figuras'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const chave = import.meta.env.VITE_SUPABASE_KEY
@@ -57,6 +58,7 @@ export type QuestaoSimulado = {
   anulada: boolean
   letra: string | null
   segundos: number | null
+  imagens: Imagem[]
   alternativas: Alternativa[]
   // Só chegam no modo estudo ou depois de finalizar.
   gabarito?: string | null
@@ -86,6 +88,7 @@ export type QuestaoBanco = {
   prova_id: number
   numero: number
   enunciado: string
+  imagens: Imagem[]
   alternativas: Alternativa[]
   gabarito: string | null
   anulada: boolean

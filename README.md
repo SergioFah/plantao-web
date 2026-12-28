@@ -4,7 +4,7 @@ Banco de questões de residência médica comentadas. O nome exibido fica em `we
 
 | Pasta | O que é |
 |---|---|
-| `.claude/skills/extrair-prova/` | Skill que transforma prova e gabarito em PDF no `questoes.json` |
+| `.claude/skills/extrair-prova/` | Skill que transforma prova e gabarito em PDF no `.zip` que o site importa |
 | `provas/` | Provas já extraídas |
 | `supabase/` | Migrações do banco e testes das regras de acesso |
 | `web/` | Front (React + Vite), publicado como arquivos estáticos |
@@ -44,6 +44,14 @@ update public.perfis set papel = 'admin', status = 'ativo' where email = 'seu@em
 Em Provas, abra uma prova para ver, buscar e filtrar as questões. O admin pode editar ou aprovar cada uma, e o banco registra quem revisou e quando.
 
 Reimportar a prova mantém a revisão só quando enunciado, alternativas e gabarito são iguais aos do arquivo. Se você corrigiu um desses no site, corrija também no `questoes.json`; a prévia da importação avisa quais revisões seriam refeitas.
+
+## Imagens
+
+A skill gera `provas/<slug>/<slug>.zip`, com o `questoes.json` e as imagens. Envie esse arquivo em Importar, sem descompactar. As imagens vão para a área privada `questoes` do Storage: só usuário ativo lê, só admin envia, ninguém altera nem apaga.
+
+- O caminho é `<slug>/<sha256>.<ext>`. Imagem trocada vira arquivo novo, e a questão volta a precisar de revisão.
+- No modo prova, a descrição da imagem só chega ao navegador depois de finalizar, porque pode entregar a resposta.
+- O navegador só calcula o hash em HTTPS ou em `localhost`; publique o site com HTTPS.
 
 ## Rodar e publicar
 
@@ -86,5 +94,4 @@ O primeiro também precisa do `psql`. O segundo usa o Chrome instalado na máqui
 
 ## Limites atuais
 
-- Prova com imagem é recusada na importação: falta enviar os arquivos para o Storage.
 - O plano gratuito pausa o projeto após uma semana sem uso e não faz backup. Agende um `pg_dump` na VPS antes de haver dados que importem.

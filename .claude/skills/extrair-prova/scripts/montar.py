@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Junta prova.base.json + analise/*.json em questoes.json e valida tudo.
+"""Junta prova.base.json + analise/*.json em questoes.json, valida tudo e gera <slug>.zip.
+
+O .zip (questoes.json + imagens) é o arquivo que se envia na tela Importar do site.
 
 Texto e gabarito vêm só da base. A análise não consegue alterá-los: correções de
 extração passam por correcoes.json, com o trecho exato e o motivo.
@@ -8,10 +10,12 @@ import argparse
 import json
 import re
 import sys
+import zipfile
 from collections import Counter
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
+LIMITE_IMAGEM = 5 * 1024 * 1024  # o mesmo do site
 CAMPOS = {"numero", "tema", "temas_secundarios", "habilidade", "ponto_chave", "ressalva",
           "concordancia", "justificativas", "fontes", "descricoes_imagens"}
 
@@ -122,6 +126,13 @@ def main():
         for e in Draft202012Validator(ler(RAIZ / "references" / "questoes.schema.json")).iter_errors(final):
             erros.append(f"Schema em {'/'.join(map(str, e.absolute_path))}: {e.message[:160]}")
 
+    imagens = sorted({i["arquivo"] for q in saida for i in q["imagens"]})
+    for i in imagens:
+        if not (pasta / i).is_file():
+            erros.append(f"Falta o arquivo {i}")
+        elif (pasta / i).stat().st_size > LIMITE_IMAGEM:
+            erros.append(f"{i} passa de 5 MB, e o site recusa")
+
     # Metade ou mais de discordância quase sempre é desalinhamento, não medicina.
     comp = [n for n in cegas if n in por_num and por_num[n]["gabarito"]]
     if comp:
@@ -154,7 +165,12 @@ def main():
         rel += ["", "## Correções aplicadas ao texto", ""] + [
             f"- Q{c['numero']} {c['campo']}: “{c['de']}” → “{c['para']}” ({c['motivo']})" for c in correcoes]
     (pasta / "relatorio.md").write_text("\n".join(rel) + "\n", encoding="utf-8")
+    pacote = pasta / f"{base['prova']['slug']}.zip"
+    with zipfile.ZipFile(pacote, "w", zipfile.ZIP_DEFLATED) as z:
+        for nome in ["questoes.json", *imagens]:
+            z.write(pasta / nome, nome)
     print("Gravados:", pasta / "questoes.json", "e", pasta / "relatorio.md")
+    print("Para importar no site:", pacote)
 
 
 if __name__ == "__main__":
