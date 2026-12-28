@@ -18,6 +18,7 @@ export type Perfil = {
 
 export type ProvaResumo = {
   id: number
+  slug: string
   nome: string
   banca: string | null
   ano: number | null
@@ -31,6 +32,7 @@ export type ProvaResumo = {
 
 export type Habilidade = 'diagnostico' | 'tratamento' | 'exames' | 'conceito' | 'etica-legal'
 export type Tema = { id: string; area: string; nome: string; ordem: number }
+export type TemaResumo = Tema & { especialidade: string; principais: number; secundarias: number }
 export type Modo = 'estudo' | 'prova'
 export type Situacao = 'nova' | 'certa' | 'errada'
 export type ItemMapa = { id: number; prova: number; tema: string; habilidade: Habilidade; situacao: Situacao }

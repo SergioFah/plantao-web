@@ -99,6 +99,13 @@ export function subir({ porta, banco, funcoes }) {
         saida = corpo.paths.map((path) => rows.some((r) => r.name === path)
           ? { path, error: null, signedURL: `/object/sign/questoes/${path}?token=ok` }
           : { path, error: 'Either the object does not exist or you do not have access to it', signedURL: null })
+      } else if (url.pathname === '/storage/v1/object/list/questoes') {
+        const { rows } = await c.query(`select name from storage.objects where bucket_id = 'questoes' and split_part(name, '/', 1) = $1 limit $2`, [corpo.prefix, corpo.limit])
+        saida = rows.map((r) => ({ name: r.name.split('/')[1] }))
+      } else if (url.pathname === '/storage/v1/object/questoes' && req.method === 'DELETE') {
+        if (falharEnvio.ligado) throw Object.assign(new Error('fora do ar'), { code: 'XX000' })
+        saida = (await c.query(`delete from storage.objects where bucket_id = 'questoes' and name = any($1) returning name`, [corpo.prefixes])).rows
+        for (const r of saida) arquivos.delete(r.name)
       } else
       if (alvo === 'rpc') {
         const nomes = Object.keys(corpo)
@@ -114,7 +121,7 @@ export function subir({ porta, banco, funcoes }) {
           saida = (await c.query(`update public.${id(alvo)} set ${campos.map((k, i) => `${id(k)} = $${vals.length + i + 1}`)}${onde} returning *`,
             [...vals, ...Object.values(corpo).map((v) => (v && typeof v === 'object' ? JSON.stringify(v) : v))])).rows
         } else if (req.method === 'DELETE') {
-          await c.query(`delete from public.${id(alvo)}${onde}`, vals)
+          saida = (await c.query(`delete from public.${id(alvo)}${onde} returning *`, vals)).rows
         } else {
           const ordem = (url.searchParams.get('order') ?? '').split(',').filter(Boolean).map((o) => o.split('.'))
             .map(([k, d]) => `${id(k)}${d === 'desc' ? ' desc' : ''}`)

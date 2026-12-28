@@ -392,6 +392,41 @@ try {
   await vista.locator('.comentada summary').click()
   await vista.getByAltText('Traçado de eletroencefalograma').waitFor()
 
+  // Temas: só os sem questão podem sair
+  await vista.getByRole('link', { name: 'Temas' }).click()
+  await titulo(vista, 'Temas')
+  await vista.getByRole('heading', { name: 'Tema inédito 1', exact: true }).waitFor()
+  assert.equal(await vista.getByRole('button', { name: 'Excluir Tema inédito 1', exact: true }).count(), 0, 'ofereceu excluir tema em uso')
+  await foto(vista, 'temas')
+  await vista.setViewportSize({ width: 390, height: 844 })
+  await semRolagemLateral(vista)
+  await vista.setViewportSize({ width: 1280, height: 800 })
+
+  // Excluir prova: leva questões e imagens; se as imagens falharem, dá para repetir
+  await vista.getByRole('link', { name: 'Provas', exact: true }).click()
+  await vista.getByRole('link', { name: 'Prova com figura' }).click()
+  await vista.getByRole('button', { name: 'Excluir prova' }).waitFor()
+  await foto(vista, 'prova-excluir')
+  api.falharEnvio.ligado = true
+  await vista.getByRole('button', { name: 'Excluir prova' }).click()
+  await vista.getByText('algumas imagens dela continuam guardadas').waitFor()
+  api.falharEnvio.ligado = false
+  await vista.getByRole('button', { name: 'Apagar as imagens' }).click()
+  await vista.getByText('80 questões em 1 prova.').waitFor()
+  assert.equal(api.arquivos.size, 0, 'sobrou imagem')
+  assert.equal((await api.pool.query(`select count(*)::int n from simulados where descricao = 'Figura'`)).rows[0].n, 0, 'sobrou simulado vazio')
+  await vista.getByRole('link', { name: 'Temas' }).click()
+  await vista.getByLabel('Mostrar só os sem questões').check()
+  await vista.getByRole('button', { name: 'Excluir Tema inédito 1', exact: true }).click()
+  await vista.getByRole('heading', { name: 'Tema inédito 1', exact: true }).waitFor({ state: 'detached' })
+  assert.equal((await api.pool.query(`select count(*)::int n from temas where nome = 'Tema inédito 1'`)).rows[0].n, 0)
+  await medico.goto(`${URL_WEB}/provas`)
+  await medico.getByRole('link', { name: 'ENARE 2025/2026' }).click()
+  await medico.getByText('80 questões, 2 revisadas.').waitFor()
+  assert.equal(await medico.getByRole('button', { name: 'Excluir prova' }).count(), 0, 'aluno vê exclusão')
+  await medico.getByRole('link', { name: 'Desempenho' }).click()
+  await titulo(medico, 'Desempenho')
+
   // Suspenso perde o acesso
   await admin.getByRole('button', { name: 'Suspender' }).click()
   await admin.getByRole('button', { name: 'Reativar' }).waitFor()

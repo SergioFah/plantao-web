@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { Figuras } from '../Figuras'
 import { HABILIDADES, plural } from '../formato'
+import { apagarImagens } from '../imagens'
 import { Questao } from '../Questao'
 import { useSessao } from '../sessao'
 import { supabase, type Habilidade, type ProvaResumo, type QuestaoBanco, type Tema } from '../supabase'
@@ -76,10 +77,52 @@ export function Prova() {
         </label>
       </div>
       <p className="nota" role="status">{visiveis.length ? plural(visiveis.length, 'questão', 'questões') : 'Nenhuma questão encontrada.'}</p>
+      {admin && <Excluir prova={prova} total={questoes.length} />}
       {visiveis.map((q) => (
         <Item key={q.id} questao={q} prova={prova.nome} temas={temas} tema={temaDe.get(q.tema_id)!} admin={admin}
           aoSalvar={(nova) => setQuestoes((v) => v.map((x) => (x.id === nova.id ? nova : x)))} />
       ))}
+    </>
+  )
+}
+
+function Excluir({ prova, total }: { prova: ProvaResumo; total: number }) {
+  const irPara = useNavigate()
+  const [indo, setIndo] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  const [semProva, setSemProva] = useState(false)
+
+  async function limparImagens() {
+    setIndo(true)
+    setErro(null)
+    if (await apagarImagens(prova.slug)) return void irPara('/provas', { replace: true })
+    setErro('A prova foi excluída, mas algumas imagens dela continuam guardadas.')
+    setIndo(false)
+  }
+
+  async function excluir() {
+    if (!confirm(`Excluir "${prova.nome}" e ${plural(total, 'questão', 'questões')}?\n\n`
+      + 'As respostas de todos os usuários a essas questões também são apagadas, e o desempenho deles muda. Não dá para desfazer.')) return
+    setIndo(true)
+    setErro(null)
+    // select(): sem linha de volta, o banco recusou em silêncio (RLS).
+    const { data, error } = await supabase.from('provas').delete().eq('id', prova.id).select('id')
+    if (error || !data.length) {
+      setErro('A prova não foi excluída. Tente de novo.')
+      return setIndo(false)
+    }
+    setSemProva(true)
+    await limparImagens()
+  }
+
+  return (
+    <>
+      <div className="acoes fim">
+        <button className="perigo" disabled={indo} onClick={semProva ? limparImagens : excluir}>
+          {indo ? 'Excluindo…' : semProva ? 'Apagar as imagens' : 'Excluir prova'}
+        </button>
+      </div>
+      {erro && <p className="erro" role="alert">{erro}</p>}
     </>
   )
 }

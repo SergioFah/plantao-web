@@ -9,6 +9,7 @@ import { Prova } from './paginas/Prova'
 import { Provas } from './paginas/Provas'
 import { Simulado } from './paginas/Simulado'
 import { Simulados } from './paginas/Simulados'
+import { Temas } from './paginas/Temas'
 import { Usuarios } from './paginas/Usuarios'
 import { useSessao } from './sessao'
 import { supabase } from './supabase'
@@ -32,6 +33,7 @@ export function App() {
           <NavLink to="/desempenho">Desempenho</NavLink>
           <NavLink to="/provas">Provas</NavLink>
           {admin && <NavLink to="/importar">Importar</NavLink>}
+          {admin && <NavLink to="/temas">Temas</NavLink>}
           {admin && <NavLink to="/usuarios">Usuários</NavLink>}
           <NavLink to="/senha">Minha senha</NavLink>
         </nav>
@@ -48,6 +50,7 @@ export function App() {
             <Route path="/provas/:id" element={<Prova />} />
             <Route path="/senha" element={<MinhaSenha />} />
             {admin && <Route path="/importar" element={<Importar />} />}
+            {admin && <Route path="/temas" element={<Temas />} />}
             {admin && <Route path="/usuarios" element={<Usuarios />} />}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

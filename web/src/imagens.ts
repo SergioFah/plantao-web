@@ -37,6 +37,20 @@ export async function enviarImagens(envio: Map<string, File>, aoAvancar: (n: num
   return erro
 }
 
+// Apaga a pasta inteira, inclusive imagens antigas que uma reimportação trocou.
+// O banco só permite depois que a prova foi excluída.
+export async function apagarImagens(slug: string): Promise<boolean> {
+  const area = supabase.storage.from(AREA)
+  for (;;) {
+    const { data, error } = await area.list(slug, { limit: 100 })
+    if (error) return false
+    if (!data.length) return true
+    const r = await area.remove(data.map((f) => `${slug}/${f.name}`))
+    // Sem linha de volta, o banco recusou em silêncio (RLS).
+    if (r.error || !r.data.length) return false
+  }
+}
+
 // Endereços temporários: a área é privada.
 export function useImagens(caminhos: string[]): Map<string, string> | 'erro' | null {
   const [urls, setUrls] = useState<Map<string, string> | 'erro' | null>(null)

@@ -82,8 +82,19 @@ select t.igual((select nome from temas where id = 'psiquiatria/area-nova/tema-no
 select t.igual((select nome from temas where id = 'psiquiatria/humor/depressao'), 'Depressão', 'importação não renomeia tema');
 select t.igual((select ordem = (select max(ordem) from temas) from temas where id = 'psiquiatria/area-nova/tema-novo'), true, 'tema novo vai para o fim');
 select t.nega($$update temas set nome = 'x'$$, 'admin renomear tema');
-select t.nega($$delete from temas$$, 'admin apagar tema');
+-- excluir tema: só sem questão, contando também os temas secundários
+select t.nega($$delete from temas where id = 'psiquiatria/area-nova/tema-novo'$$, 'apagar tema usado');
+select t.igual((select (principais, secundarias)::text from temas_resumo where id = 'psiquiatria/area-nova/tema-novo'), '(1,0)', 'resumo conta o uso');
 select importar_prova(d, false) from t.json \g /dev/null
+update questoes set temas_secundarios = temas_secundarios || 'psiquiatria/area-nova/tema-novo'::text where numero = 7;
+select t.igual((select (principais, secundarias)::text from temas_resumo where id = 'psiquiatria/area-nova/tema-novo'), '(0,1)', 'resumo conta o uso secundário');
+select t.nega($$delete from temas where id = 'psiquiatria/area-nova/tema-novo'$$, 'apagar tema usado como secundário');
+select importar_prova(d, false) from t.json \g /dev/null
+select t.como('b');
+select t.nega($$delete from temas where id = 'psiquiatria/area-nova/tema-novo'$$, 'ativo apagar tema');
+select t.como('a');
+delete from temas where id = 'psiquiatria/area-nova/tema-novo';
+select t.igual((select count(*) from temas where id = 'psiquiatria/area-nova/tema-novo'), 0::bigint, 'admin apaga tema sem uso');
 select t.nega($$select importar_prova(d #- '{questoes,3}', false) from t.json$$, 'arquivo sem uma questão que já existe');
 select t.nega($$select importar_prova(jsonb_set(d, '{questoes,79,habilidade}', '"x"'), false) from t.json$$, 'habilidade inválida');
 select t.nega($$select importar_prova(jsonb_set(d, '{questoes,3,imagens}', '[{"arquivo":"imagens/q004-1.png","descricao":"figura"}]'), false) from t.json$$, 'imagem fora do Storage');
@@ -100,7 +111,7 @@ update questoes set status_revisao = 'aprovada' where numero = 2;
 select t.igual(importar_prova(t.com_imagem('a')) ->> 'revisoes_preservadas', '1', 'mesma imagem preserva revisão');
 select t.igual(importar_prova(t.com_imagem('b')) -> 'revisoes_refazer', '[2]'::jsonb, 'imagem nova refaz revisão');
 select t.nega($$insert into storage.objects (bucket_id, name) values ('outro', 'x')$$, 'admin enviar para outra área');
-select t.nega($$delete from storage.objects$$, 'admin apagar imagem');
+select t.nega($$delete from storage.objects where name not like 'outra-prova/%'$$, 'admin apagar imagem de prova que existe');
 select t.nega($$update storage.objects set name = 'x'$$, 'admin trocar imagem');
 
 -- admin gerencia os outros, não a si mesmo
@@ -124,6 +135,8 @@ select t.nega($$insert into storage.objects (bucket_id, name) values ('questoes'
 select t.nega($$update perfis set papel = 'admin' where email = 'ativo@teste'$$, 'ativo virar admin');
 select t.nega($$update questoes set gabarito = 'A'$$, 'ativo alterar questão');
 select t.nega($$delete from questoes$$, 'ativo apagar questões');
+select t.nega($$delete from provas$$, 'ativo apagar prova');
+select t.nega($$delete from storage.objects$$, 'ativo apagar imagem');
 select t.nega($$insert into provas (slug, nome, especialidade, gabarito_status) values ('x', 'x', 'x', 'definitivo')$$, 'ativo criar prova');
 select t.nega($$insert into temas (id, especialidade, area, nome, ordem) values ('x', 'x', 'x', 'x', 1)$$, 'ativo criar tema');
 select t.nega($$select importar_prova(d, false) from t.json$$, 'ativo importar');
@@ -191,6 +204,7 @@ select t.nega($$update perfis set status = 'ativo'$$, 'pendente se aprovar');
 select t.como('d');
 select t.igual((select count(*) from questoes) + (select count(*) from provas_resumo) + (select count(*) from storage.objects), 0::bigint, 'bloqueado não lê');
 select t.nega($$select importar_prova(d, false) from t.json$$, 'admin bloqueado importar');
+select t.nega($$delete from provas$$, 'admin bloqueado apagar prova');
 select t.nega($$update perfis set status = 'ativo'$$, 'bloqueado se desbloquear');
 select t.nega($$insert into simulados (modo, descricao) values ('prova', 'x')$$, 'bloqueado criar simulado');
 reset role;
@@ -202,9 +216,28 @@ select t.igual((select count(*) from simulados), 0::bigint, 'suspenso perde o pr
 -- sem login
 set role anon;
 select set_config('request.jwt.claims', '', false) \g /dev/null
-select t.nega('select * from ' || x, 'anônimo ler ' || x) from unnest(array['perfis','temas','provas','questoes','provas_resumo','simulados','simulado_questoes','simulados_resumo','storage.objects']) x;
+select t.nega('select * from ' || x, 'anônimo ler ' || x) from unnest(array['perfis','temas','provas','questoes','provas_resumo','simulados','simulado_questoes','simulados_resumo','temas_resumo','storage.objects']) x;
 select t.nega($$select importar_prova(d) from t.json$$, 'anônimo importar');
 select t.nega('select ' || f, 'anônimo ' || f) from unnest(array['mapa_questoes()', 'desempenho()', 'abrir_simulado(1)', 'finalizar_simulado(1)', $$criar_simulado('prova', 'x', '{1}')$$]) f;
 
 reset role;
+-- excluir prova leva questões, respostas e simulados que ficaram vazios; os mistos continuam
+insert into provas (slug, nome, especialidade, gabarito_status) values ('outra-prova', 'Outra', 'psiquiatria', 'definitivo');
+insert into questoes (chave, prova_id, numero, enunciado, alternativas, gabarito, anulada, tema_id, habilidade, ponto_chave, concordancia, origem_justificativa)
+  select 'outra-prova-q001', p.id, 1, 'x', '[{"letra":"A","texto":"x"}]', 'A', false, 'psiquiatria/humor/depressao', 'conceito', 'x', 'concorda', 'conhecimento_geral'
+  from provas p where slug = 'outra-prova';
+set role authenticated;
+select t.como('e');
+select criar_simulado('prova', 'misto', array(select id from questoes where chave = 'outra-prova-q001' or numero = 2)) \g /dev/null
+select criar_simulado('prova', 'só da excluída', array(select id from questoes where numero in (2, 3))) \g /dev/null
+select t.como('a');
+select t.nega($$delete from storage.objects$$, 'apagar imagem com a prova no ar');
+delete from provas where slug <> 'outra-prova';
+select t.igual((select string_agg(chave, ',') from questoes), 'outra-prova-q001', 'questões saem com a prova');
+delete from storage.objects;
+select t.igual((select string_agg(split_part(name, '/', 1), ',') from storage.objects), 'outra-prova', 'apaga só as imagens da prova excluída');
+reset role;
+select t.igual((select string_agg(descricao, ',') from simulados), 'misto', 'simulado vazio sai, misto fica');
+select t.igual((select count(*) from simulado_questoes), 1::bigint, 'respostas da prova excluída saem');
+
 \echo OK: todas as regras de acesso passaram
