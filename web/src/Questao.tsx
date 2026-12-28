@@ -1,3 +1,4 @@
+import { corDaArea } from './cores'
 import { HABILIDADES } from './formato'
 import type { QuestaoSimulado } from './supabase'
 
@@ -11,7 +12,13 @@ type Props = {
 export function Questao({ questao: q, marcada, corrigida, aoMarcar }: Props) {
   return (
     <article className="questao">
-      <p className="nota">{q.prova}, questão {q.numero}{corrigida && `. ${q.area}: ${q.tema}. ${HABILIDADES[q.habilidade]}`}</p>
+      <p className="nota">{q.prova}, questão {q.numero}</p>
+      {corrigida && (
+        <p className="etiquetas">
+          <span className="etiqueta colorida" style={corDaArea(q.area)}>{q.area}: {q.tema}</span>{' '}
+          <span className="etiqueta">{HABILIDADES[q.habilidade]}</span>
+        </p>
+      )}
       <p className="enunciado">{q.enunciado}</p>
       <fieldset className="alternativas" disabled={corrigida}>
         <legend className="oculto">Alternativas</legend>

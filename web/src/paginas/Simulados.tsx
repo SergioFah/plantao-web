@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { preenchido } from '../cores'
 import { data, MODOS, plural, porcento } from '../formato'
 import { supabase, type SimuladoResumo } from '../supabase'
 
@@ -38,7 +39,7 @@ export function Simulados() {
                     <p className="nota">{data(s.criado_em)}, modo {MODOS[s.modo].toLowerCase()}, {plural(s.total, 'questão', 'questões')}</p>
                   </div>
                   {s.finalizado_em ? (
-                    <dl><div><dt>{s.acertos} de {s.total}</dt><dd>{porcento(s.acertos ?? 0, s.total)}</dd></div></dl>
+                    <dl><div><dt>{s.acertos} de {s.total}</dt><dd className="anel" style={preenchido(porcento(s.acertos ?? 0, s.total))}>{porcento(s.acertos ?? 0, s.total)}</dd></div></dl>
                   ) : (
                     <div className="acoes">
                       <Link className="principal" to={`/simulado/${s.id}`}>Continuar ({s.respondidas}/{s.total})</Link>

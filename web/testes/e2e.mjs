@@ -204,7 +204,7 @@ try {
   await medico.getByRole('link', { name: 'Simulados' }).click()
 
   // Modo estudo: filtra por área, responde e vê o comentário na hora
-  const foto = (p, nome) => p.screenshot({ path: join(fotos, `${nome}.png`), fullPage: true })
+  const foto = (p, nome) => p.screenshot({ path: join(fotos, `${nome}.png`), fullPage: true, animations: 'disabled' })
   const gabaritos = new Map((await api.pool.query('select numero, gabarito from questoes')).rows.map((q) => [q.numero, q.gabarito]))
   const numeroAtual = async (p) => Number((await p.locator('.questao .nota').first().textContent()).match(/questão (\d+)/)[1])
   const marcar = (p, letra) => p.locator(`.alternativa .opcao:has(input[value=${letra}])`).click()

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Barras } from '../Barras'
+import { corDaArea, preenchido } from '../cores'
 import { data, duracao, MODOS, porcento } from '../formato'
 import { Questao } from '../Questao'
 import type { Simulado } from '../supabase'
@@ -13,7 +14,7 @@ export function Resultado({ simulado }: { simulado: Simulado }) {
   const brancos = validas.filter((q) => !q.letra).length
   const tempo = simulado.questoes.reduce((s, q) => s + (q.segundos ?? 0), 0)
   const areas = [...Map.groupBy(validas, (q) => q.area)]
-    .map(([nome, qs]) => ({ nome, acertos: qs.filter(acertou).length, respostas: qs.length }))
+    .map(([nome, qs]) => ({ nome, cor: corDaArea(nome), acertos: qs.filter(acertou).length, respostas: qs.length }))
     .sort((a, b) => a.acertos / a.respostas - b.acertos / b.respostas)
   const lista = simulado.questoes.map((q, i) => ({ q, i })).filter(({ q }) => !soErros || (!q.anulada && !acertou(q)))
 
@@ -21,8 +22,8 @@ export function Resultado({ simulado }: { simulado: Simulado }) {
     <>
       <h1>{porcento(acertos, validas.length)} de acerto</h1>
       <p>{simulado.descricao}. {data(simulado.criado_em)}, modo {MODOS[simulado.modo].toLowerCase()}.</p>
-      <dl>
-        <div><dt>Acertos</dt><dd>{acertos} de {validas.length}</dd></div>
+      <dl className="painel">
+        <div><dt>Acertos</dt><dd className="anel" style={preenchido(porcento(acertos, validas.length))}>{acertos}/{validas.length}</dd></div>
         <div><dt>Em branco</dt><dd>{brancos}</dd></div>
         <div><dt>Tempo</dt><dd>{duracao(tempo)}</dd></div>
       </dl>

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
+import { corDaArea } from '../cores'
 import { HABILIDADES, plural } from '../formato'
 import { supabase, type Habilidade, type ItemMapa, type Modo, type ProvaResumo, type Tema } from '../supabase'
 
@@ -143,7 +144,7 @@ export function NovoSimulado() {
               const ids = ts.map((t) => t.id)
               const marcados = ids.filter((i) => temas.has(i)).length
               return (
-                <div className="area" key={area}>
+                <div className="area colorida" style={corDaArea(area)} key={area}>
                   <label className="opcao">
                     <input type="checkbox" checked={marcados === ids.length}
                       ref={(el) => { if (el) el.indeterminate = marcados > 0 && marcados < ids.length }}

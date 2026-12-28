@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Barras } from '../Barras'
+import { corDaArea, preenchido } from '../cores'
 import { duracao, HABILIDADES, porcento } from '../formato'
 import { supabase, type DadosDesempenho } from '../supabase'
 
@@ -35,8 +36,8 @@ export function Desempenho() {
   return (
     <>
       <h1>Desempenho</h1>
-      <dl>
-        <div><dt>Acerto geral</dt><dd>{porcento(d.geral.acertos, d.geral.respostas)}</dd></div>
+      <dl className="painel">
+        <div><dt>Acerto geral</dt><dd className="anel" style={preenchido(porcento(d.geral.acertos, d.geral.respostas))}>{porcento(d.geral.acertos, d.geral.respostas)}</dd></div>
         <div><dt>Respostas</dt><dd>{d.geral.respostas}</dd></div>
         <div><dt>Questões diferentes</dt><dd>{d.geral.questoes}</dd></div>
         {d.geral.segundos !== null && <div><dt>Tempo por questão</dt><dd>{duracao(d.geral.segundos)}</dd></div>}
@@ -52,7 +53,7 @@ export function Desempenho() {
         <h2>Por área</h2>
         <p className="nota">Da menor para a maior taxa de acerto. Abaixo de {POUCAS} respostas, a porcentagem ainda diz pouco.</p>
         <Barras itens={areas.map((a) => ({
-          ...a, extra: (
+          ...a, cor: corDaArea(a.nome), extra: (
             <details>
               <summary>Temas de {a.nome}</summary>
               <Barras itens={a.temas} />
