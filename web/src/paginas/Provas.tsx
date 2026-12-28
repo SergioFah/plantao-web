@@ -29,7 +29,7 @@ export function Provas() {
             {provas.map((p) => (
               <li key={p.id}>
                 <div>
-                  <h2>{p.nome}</h2>
+                  <h2><Link to={`/provas/${p.id}`}>{p.nome}</Link></h2>
                   <p className="nota">{[p.banca, p.ano, `gabarito ${p.gabarito_status}`].filter(Boolean).join(', ')}</p>
                 </div>
                 <dl>

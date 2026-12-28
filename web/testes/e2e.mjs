@@ -121,6 +121,37 @@ try {
   await admin.getByText('80 questões em 1 prova.').waitFor()
   await admin.screenshot({ path: join(fotos, 'provas.png') })
 
+  // Admin busca, edita e aprova questões
+  await admin.getByRole('link', { name: 'ENARE 2025/2026' }).click()
+  await admin.getByText('80 questões, 0 revisadas.').waitFor()
+  await admin.getByLabel('Buscar').fill('wernicke')
+  const q33 = admin.locator('.comentada').filter({ hasText: 'Álcool' }).first()
+  await q33.locator('summary').click()
+  await admin.screenshot({ path: join(fotos, 'prova-questao.png'), fullPage: true })
+  await q33.getByRole('button', { name: 'Editar' }).click()
+  await q33.getByLabel('Justificativa').first().fill('Justificativa escrita pelo médico.')
+  await q33.getByLabel('Gabarito').selectOption('C')
+  await q33.getByText('recalcula a nota').waitFor()
+  await q33.getByLabel('Gabarito').selectOption('B')
+  await q33.getByLabel('Para lembrar').fill('   ')
+  await q33.getByRole('button', { name: 'Salvar' }).click()
+  await q33.getByText('Preencha o enunciado').waitFor()
+  await q33.getByLabel('Para lembrar').fill('Tiamina antes da glicose.')
+  await admin.screenshot({ path: join(fotos, 'prova-editar.png'), fullPage: true })
+  await q33.getByRole('button', { name: 'Salvar' }).click()
+  await q33.getByText('Justificativa escrita pelo médico.').waitFor()
+  assert.equal(await q33.getByText('sem revisão médica').count(), 0)
+  const editada = (await api.pool.query('select * from questoes where numero = 33')).rows[0]
+  assert.deepEqual([editada.status_revisao, editada.ponto_chave, editada.gabarito, editada.alternativas.length, editada.alternativas.filter((a) => a.correta).map((a) => a.letra).join()],
+    ['corrigida', 'Tiamina antes da glicose.', 'B', 5, 'B'])
+  await admin.getByLabel('Buscar').fill('34')
+  await admin.locator('.comentada summary').click()
+  await admin.getByRole('button', { name: 'Aprovar como está' }).click()
+  await admin.getByText('80 questões, 2 revisadas.').waitFor()
+  await admin.getByLabel('Buscar').fill('')
+  await admin.getByLabel('Mostrar').selectOption('revisada')
+  assert.equal(await admin.locator('.comentada').count(), 2)
+
   // Admin cria a conta do médico e entrega os dados
   await admin.getByRole('link', { name: 'Usuários' }).click()
   await admin.getByRole('button', { name: 'Novo usuário' }).click()
@@ -170,6 +201,13 @@ try {
   await medico.setViewportSize({ width: 390, height: 844 })
   await semRolagemLateral(medico)
   await medico.setViewportSize({ width: 1280, height: 800 })
+
+  await medico.getByRole('link', { name: 'Provas', exact: true }).click()
+  await medico.getByRole('link', { name: 'ENARE 2025/2026' }).click()
+  await medico.locator('.comentada summary').first().click()
+  await medico.getByText('Resposta certa').waitFor()
+  assert.equal(await medico.getByRole('button', { name: 'Editar' }).count(), 0, 'aluno vê edição')
+  await medico.getByRole('link', { name: 'Simulados' }).click()
 
   // Modo estudo: filtra por área, responde e vê o comentário na hora
   const foto = (p, nome) => p.screenshot({ path: join(fotos, `${nome}.png`), fullPage: true })

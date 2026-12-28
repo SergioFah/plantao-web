@@ -39,6 +39,12 @@ update public.perfis set papel = 'admin', status = 'ativo' where email = 'seu@em
 - No modo estudo, a correção aparece a cada questão e a resposta é definitiva. No modo prova, `abrir_simulado` só entrega gabarito e comentários depois de finalizar.
 - O acerto não é gravado: é calculado contra o gabarito atual. Se a banca mudar o gabarito ou anular uma questão, reimporte a prova e o histórico se corrige.
 
+## Revisão das questões
+
+Em Provas, abra uma prova para ver, buscar e filtrar as questões. O admin pode editar ou aprovar cada uma, e o banco registra quem revisou e quando.
+
+Reimportar a prova mantém a revisão só quando enunciado, alternativas e gabarito são iguais aos do arquivo. Se você corrigiu um desses no site, corrija também no `questoes.json`; a prévia da importação avisa quais revisões seriam refeitas.
+
 ## Rodar e publicar
 
 ```bash

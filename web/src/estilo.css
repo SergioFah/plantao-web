@@ -155,6 +155,19 @@ fieldset:disabled .opcao { cursor: default; }
 .comentario { border-top: 1px solid var(--regua); padding-top: 16px; }
 .comentario .alerta { margin: 0 0 16px; }
 
+.filtros { display: flex; flex-wrap: wrap; gap: 14px 20px; margin: 20px 0; }
+.filtros label { flex: 1 1 200px; }
+select, textarea {
+  font: inherit; font-weight: 400; width: 100%; min-height: 48px; padding: 10px 14px;
+  color: var(--tinta); background: var(--fundo); border: 1.5px solid var(--traco); border-radius: 10px;
+}
+textarea { min-height: 180px; field-sizing: content; resize: vertical; }
+textarea.curta { min-height: 76px; }
+.editor { max-width: 760px; gap: 22px; padding: 8px 0 28px; }
+.editor fieldset { display: grid; gap: 12px; border-top: 1px solid var(--regua); padding-top: 14px; }
+.editor .filtros { margin: 0; }
+.acoes.fim { margin-bottom: 24px; }
+
 .barras { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 12px; }
 .barras li { display: grid; grid-template-columns: minmax(0, 220px) minmax(60px, 1fr) 130px; gap: 2px 18px; align-items: center; }
 .barras .trilho { height: 12px; border-radius: 6px; background: var(--regua); overflow: hidden; }

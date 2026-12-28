@@ -91,7 +91,7 @@ export function subir({ porta, banco, funcoes }) {
         if (req.method === 'PATCH') {
           const campos = Object.keys(corpo)
           saida = (await c.query(`update public.${id(alvo)} set ${campos.map((k, i) => `${id(k)} = $${vals.length + i + 1}`)}${onde} returning *`,
-            [...vals, ...Object.values(corpo)])).rows
+            [...vals, ...Object.values(corpo).map((v) => (v && typeof v === 'object' ? JSON.stringify(v) : v))])).rows
         } else if (req.method === 'DELETE') {
           await c.query(`delete from public.${id(alvo)}${onde}`, vals)
         } else {

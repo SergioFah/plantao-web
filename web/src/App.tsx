@@ -5,6 +5,7 @@ import { Desempenho } from './paginas/Desempenho'
 import { Entrar } from './paginas/Entrar'
 import { MinhaSenha } from './paginas/MinhaSenha'
 import { NovoSimulado } from './paginas/NovoSimulado'
+import { Prova } from './paginas/Prova'
 import { Provas } from './paginas/Provas'
 import { Simulado } from './paginas/Simulado'
 import { Simulados } from './paginas/Simulados'
@@ -44,6 +45,7 @@ export function App() {
             <Route path="/simulado/:id" element={<Simulado />} />
             <Route path="/desempenho" element={<Desempenho />} />
             <Route path="/provas" element={<Provas />} />
+            <Route path="/provas/:id" element={<Prova />} />
             <Route path="/senha" element={<MinhaSenha />} />
             {admin && <Route path="/importar" element={<Importar />} />}
             {admin && <Route path="/usuarios" element={<Usuarios />} />}

@@ -52,6 +52,16 @@ select importar_prova(jsonb_set(d, '{questoes,0,gabarito}', '"C"'), false) from 
 select t.igual((select string_agg(status_revisao || (ponto_chave = 'revisado pelo medico'), ',' order by numero) from questoes where numero in (1, 2)), 'nao_revisadafalse,aprovadatrue', 'preserva só a revisão ainda válida');
 select t.igual((select importar_prova(d, false) -> 'gabarito_mudou' from t.json), '[1]'::jsonb, 'volta ao original');
 
+-- edição: banco registra o revisor e mantém "correta" igual ao gabarito
+select t.igual((select revisado_por::text from questoes where numero = 2), '00000000-0000-0000-0000-00000000000a', 'registra quem revisou');
+update questoes set gabarito = 'D', status_revisao = 'corrigida' where numero = 5;
+select t.igual((select string_agg(a ->> 'letra', '') from questoes, jsonb_array_elements(alternativas) a where numero = 5 and (a ->> 'correta')::boolean), 'D', 'correta acompanha o gabarito');
+update questoes set gabarito = null, anulada = true where numero = 5;
+select t.igual((select count(*) from questoes, jsonb_array_elements(alternativas) a where numero = 5 and (a ->> 'correta')::boolean), 0::bigint, 'anulada não tem correta');
+select t.nega($$update questoes set alternativas = alternativas - 0 where numero = 6 and gabarito = 'A' or numero = 7 and gabarito = 'A'$$, 'gabarito sem alternativa');
+select importar_prova(d, false) from t.json \g /dev/null
+select t.igual((select (status_revisao, revisado_por is null)::text from questoes where numero = 5), '(nao_revisada,t)', 'reimportar com outro gabarito zera a revisão');
+
 -- arquivos ruins não entram, nem pela metade
 select t.nega($$select importar_prova(jsonb_set(d, '{questoes,5,tema}', '"humor/inventado"'), false) from t.json$$, 'tema inexistente');
 select t.nega($$select importar_prova(d #- '{questoes,3}', false) from t.json$$, 'arquivo sem uma questão que já existe');

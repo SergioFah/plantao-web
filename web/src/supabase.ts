@@ -80,3 +80,18 @@ export type DadosDesempenho = {
   habilidades: (Placar & { habilidade: Habilidade })[]
   semanas: (Placar & { inicio: string })[]
 }
+
+export type QuestaoBanco = {
+  id: number
+  prova_id: number
+  numero: number
+  enunciado: string
+  alternativas: Alternativa[]
+  gabarito: string | null
+  anulada: boolean
+  tema_id: string
+  habilidade: Habilidade
+  ponto_chave: string
+  ressalva: string | null
+  status_revisao: 'nao_revisada' | 'aprovada' | 'corrigida'
+}
