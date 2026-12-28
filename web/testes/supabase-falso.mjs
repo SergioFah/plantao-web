@@ -82,7 +82,7 @@ export function subir({ porta, banco, funcoes }) {
       if (alvo === 'rpc') {
         const nomes = Object.keys(corpo)
         const r = await c.query(`select public.${id(funcao)}(${nomes.map((n, i) => `${id(n)} => $${i + 1}`)}) as r`,
-          nomes.map((n) => (typeof corpo[n] === 'object' ? JSON.stringify(corpo[n]) : corpo[n])))
+          nomes.map((n) => (typeof corpo[n] === 'object' && !Array.isArray(corpo[n]) ? JSON.stringify(corpo[n]) : corpo[n])))
         saida = r.rows[0].r
       } else {
         const filtros = [...url.searchParams].filter(([k, v]) => v.startsWith('eq.') && k !== 'select')
@@ -92,7 +92,13 @@ export function subir({ porta, banco, funcoes }) {
           const campos = Object.keys(corpo)
           saida = (await c.query(`update public.${id(alvo)} set ${campos.map((k, i) => `${id(k)} = $${vals.length + i + 1}`)}${onde} returning *`,
             [...vals, ...Object.values(corpo)])).rows
-        } else saida = (await c.query(`select * from public.${id(alvo)}${onde}`, vals)).rows
+        } else if (req.method === 'DELETE') {
+          await c.query(`delete from public.${id(alvo)}${onde}`, vals)
+        } else {
+          const ordem = (url.searchParams.get('order') ?? '').split(',').filter(Boolean).map((o) => o.split('.'))
+            .map(([k, d]) => `${id(k)}${d === 'desc' ? ' desc' : ''}`)
+          saida = (await c.query(`select * from public.${id(alvo)}${onde}${ordem.length ? ` order by ${ordem}` : ''}`, vals)).rows
+        }
       }
       await c.query('commit')
       responder(200, saida)

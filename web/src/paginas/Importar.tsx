@@ -81,7 +81,7 @@ export default function Importar() {
         <h1>Prova importada</h1>
         <p>{etapa.dados.prova.nome}: {etapa.previa.total} questões, {etapa.previa.novas} novas.</p>
         <div className="acoes">
-          <Link className="principal" to="/">Ver provas</Link>
+          <Link className="principal" to="/provas">Ver provas</Link>
           <button onClick={() => setEtapa({ tipo: 'escolher' })}>Importar outra</button>
         </div>
       </>

@@ -1,14 +1,14 @@
-// Fluxo completo no navegador. Precisa de Postgres local (PGHOST, PGPORT, PGUSER) e Playwright.
+// Fluxo completo no navegador. Precisa de Postgres local (PGHOST, PGPORT, PGUSER) e do Chrome instalado (ou CHROME=caminho).
 import assert from 'node:assert/strict'
-import { execFileSync, spawn } from 'node:child_process'
-import { mkdirSync, readdirSync, readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import pg from 'pg'
+import { chromium } from 'playwright-core'
 import { build, preview } from 'vite'
 import { CHAVE_SECRETA, subir } from './supabase-falso.mjs'
 
-const { chromium } = createRequire(import.meta.url)('playwright')
 const raiz = join(import.meta.dirname, '../..')
 const fotos = process.env.FOTOS ?? join(tmpdir(), 'simulados-fotos')
 mkdirSync(fotos, { recursive: true })
@@ -16,15 +16,23 @@ const banco = `e2e_simulados_${process.pid}`
 const API = 54399, WEB = 54398, FUNCAO = 54397
 const jsonProva = join(raiz, 'provas/enare-2025-2026-psicoterapia/questoes.json')
 
-execFileSync('createdb', [banco])
+async function sql(database, texto) {
+  const c = new pg.Client({ database })
+  await c.connect()
+  try { await c.query(texto) } finally { await c.end() }
+}
+const pastaDeno = join(import.meta.dirname, '../node_modules/@deno')
+const exeDeno = readdirSync(pastaDeno).flatMap((d) => ['deno', 'deno.exe'].map((n) => join(pastaDeno, d, n))).find(existsSync)
+
+await sql('postgres', `create database ${banco}`)
 let api, web, navegador, deno
 try {
-  const sql = [join(raiz, 'supabase/tests/supabase_local.sql'),
+  const arquivos = [join(raiz, 'supabase/tests/supabase_local.sql'),
     ...readdirSync(join(raiz, 'supabase/migrations')).sort().map((m) => join(raiz, 'supabase/migrations', m))]
-  for (const f of sql) execFileSync('psql', ['-qX', '-v', 'ON_ERROR_STOP=1', '-d', banco, '-f', f])
+  for (const f of arquivos) await sql(banco, readFileSync(f, 'utf8'))
   api = await subir({ porta: API, banco, funcoes: `http://127.0.0.1:${FUNCAO}` })
-  deno = spawn(join(import.meta.dirname, '../node_modules/.bin/deno'), ['run', '--no-config', '--node-modules-dir=none', '--allow-net', '--allow-env', join(raiz, 'supabase/functions/usuarios/index.ts')], {
-    stdio: ['ignore', 'ignore', 'inherit'], detached: true,
+  deno = spawn(exeDeno, ['run', '--no-config', '--node-modules-dir=none', '--allow-net', '--allow-env', join(raiz, 'supabase/functions/usuarios/index.ts')], {
+    stdio: ['ignore', 'ignore', 'inherit'],
     env: { ...process.env, DENO_SERVE_ADDRESS: `tcp:127.0.0.1:${FUNCAO}`, SUPABASE_URL: `http://127.0.0.1:${API}`, SUPABASE_SECRET_KEYS: JSON.stringify({ default: CHAVE_SECRETA }) },
   })
   for (let i = 0; ; i++) {
@@ -38,12 +46,13 @@ try {
   const outDir = join(tmpdir(), `simulados-dist-${process.pid}`)
   await build({ logLevel: 'error', build: { outDir, emptyOutDir: true } })
   web = await preview({ logLevel: 'error', build: { outDir }, preview: { port: WEB, host: '127.0.0.1', strictPort: true } })
-  navegador = await chromium.launch()
+  navegador = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' })
 
   const URL_WEB = `http://127.0.0.1:${WEB}`
   async function abrir(opcoes = {}) {
     const ctx = await navegador.newContext({ viewport: { width: 1280, height: 800 }, ...opcoes })
     const p = await ctx.newPage()
+    p.setDefaultTimeout(8000)
     p.erros = []
     p.on('pageerror', (e) => p.erros.push(e.message))
     await p.goto(URL_WEB)
@@ -85,9 +94,10 @@ try {
   await admin.screenshot({ path: join(fotos, 'aguardando.png') })
   await api.pool.query(`update perfis set papel = 'admin', status = 'ativo' where email = 'admin@teste.com'`)
   await admin.getByRole('button', { name: 'Verificar de novo' }).click()
-  await titulo(admin, 'Provas')
+  await titulo(admin, 'Simulados')
 
   // Admin importa: arquivo ruim é recusado, o bom passa pela prévia
+  await admin.getByRole('link', { name: 'Provas', exact: true }).click()
   await titulo(admin, 'Provas')
   await admin.getByRole('link', { name: 'Importar a primeira' }).click()
   const ruim = JSON.parse(readFileSync(jsonProva))
@@ -131,7 +141,7 @@ try {
   // Médico entra direto e troca a senha
   const medico = await abrir()
   await entrar(medico, 'medico@teste.com', senhaDada)
-  await medico.getByText('80 questões em 1 prova.').waitFor()
+  await titulo(medico, 'Simulados')
   await medico.getByRole('link', { name: 'Minha senha' }).click()
   await medico.getByLabel('Senha nova').fill('curta')
   await medico.getByRole('button', { name: 'Trocar senha' }).click()
@@ -156,10 +166,101 @@ try {
     assert.equal((await chamar(doAdmin, ruim)).status, 400)
   assert.equal(await medico.getByRole('link', { name: 'Importar' }).count(), 0)
   await medico.goto(`http://127.0.0.1:${WEB}/importar`)
-  await titulo(medico, 'Provas')
+  await titulo(medico, 'Simulados')
   await medico.setViewportSize({ width: 390, height: 844 })
   await semRolagemLateral(medico)
-  await medico.screenshot({ path: join(fotos, 'provas-celular.png') })
+  await medico.setViewportSize({ width: 1280, height: 800 })
+
+  // Modo estudo: filtra por área, responde e vê o comentário na hora
+  const foto = (p, nome) => p.screenshot({ path: join(fotos, `${nome}.png`), fullPage: true })
+  const gabaritos = new Map((await api.pool.query('select numero, gabarito from questoes')).rows.map((q) => [q.numero, q.gabarito]))
+  const numeroAtual = async (p) => Number((await p.locator('.questao .nota').first().textContent()).match(/questão (\d+)/)[1])
+  const marcar = (p, letra) => p.locator(`.alternativa .opcao:has(input[value=${letra}])`).click()
+  const outra = (l) => (l === 'A' ? 'B' : 'A')
+  await medico.getByRole('link', { name: 'Novo simulado' }).click()
+  await medico.getByText('79 questões disponíveis.').waitFor()
+  await medico.getByLabel('Psicofarmacologia').check()
+  await foto(medico, 'novo-simulado')
+  await medico.getByLabel('Quantidade').fill('3')
+  await medico.getByRole('button', { name: 'Começar com 3 questões' }).click()
+  await titulo(medico, 'Questão 1 de 3')
+  await marcar(medico, outra(gabaritos.get(await numeroAtual(medico))))
+  assert.equal(await medico.getByText('Para lembrar:').count(), 0, 'comentou antes de responder')
+  await medico.getByRole('button', { name: 'Responder' }).click()
+  await medico.getByText('Resposta certa').waitFor()
+  await medico.getByText('Sua resposta', { exact: true }).waitFor()
+  await foto(medico, 'estudo-corrigida')
+  await medico.getByRole('button', { name: 'Próxima' }).click()
+  await marcar(medico, gabaritos.get(await numeroAtual(medico)))
+  await medico.getByRole('button', { name: 'Responder' }).click()
+  await medico.getByText('Você acertou').waitFor()
+  await medico.getByRole('link', { name: 'Simulados' }).click()
+  await medico.getByRole('link', { name: 'Continuar (2/3)' }).click()
+  await titulo(medico, 'Questão 3 de 3')
+  let aviso
+  medico.on('dialog', (d) => { aviso = d.message(); void d.accept() })
+  await medico.getByRole('button', { name: 'Finalizar' }).click()
+  await titulo(medico, '33% de acerto')
+  assert.match(aviso, /1 questão ficou em branco/)
+
+  // Modo prova no celular: gabarito não chega ao navegador, dá para trocar, nota só no fim
+  await medico.setViewportSize({ width: 390, height: 844 })
+  await medico.getByRole('link', { name: 'Novo simulado' }).click()
+  await medico.getByLabel('Só no final').check()
+  await medico.getByLabel('Que ainda não respondi').check()
+  await medico.getByText('77 questões disponíveis.').waitFor()
+  await semRolagemLateral(medico)
+  await medico.getByLabel('Quantidade').fill('10')
+  const aberta = medico.waitForResponse((r) => r.url().includes('abrir_simulado') && r.request().method() === 'POST')
+  await medico.getByRole('button', { name: 'Começar com 10 questões' }).click()
+  assert.doesNotMatch(await (await aberta).text(), /"(gabarito|justificativa|correta|ponto_chave)":/)
+  for (let i = 1; i <= 10; i++) {
+    await titulo(medico, `Questão ${i} de 10`)
+    const certa = gabaritos.get(await numeroAtual(medico))
+    await marcar(medico, outra(certa))
+    if (i <= 7) await marcar(medico, certa)
+    if (i === 3) { await semRolagemLateral(medico); await foto(medico, 'prova-celular') }
+    if (i < 10) await medico.getByRole('button', { name: 'Próxima' }).click()
+  }
+  await medico.getByRole('button', { name: 'Finalizar' }).click()
+  await titulo(medico, '70% de acerto')
+  await semRolagemLateral(medico)
+  await medico.setViewportSize({ width: 1280, height: 800 })
+  await medico.getByLabel('Só as que errei').check()
+  assert.equal(await medico.locator('.comentada').count(), 3)
+  await medico.locator('.comentada summary').first().click()
+  await foto(medico, 'resultado')
+
+  // Falha ao salvar volta atrás e avisa
+  await medico.getByRole('link', { name: 'Novo simulado' }).click()
+  await medico.getByLabel('Só no final').check()
+  await medico.getByLabel('Que errei na última vez').check()
+  await medico.getByText('4 questões disponíveis.').waitFor()
+  await medico.getByRole('button', { name: 'Começar com 4 questões' }).click()
+  await titulo(medico, 'Questão 1 de 4')
+  await medico.route('**/rest/v1/simulado_questoes*', (r) => r.abort())
+  await marcar(medico, 'A')
+  await medico.getByText('A resposta não foi salva').waitFor()
+  assert.equal(await medico.locator('.bolha.marcada').count(), 0)
+  await medico.unroute('**/rest/v1/simulado_questoes*')
+  await medico.getByRole('link', { name: 'Simulados' }).click()
+  await foto(medico, 'simulados')
+  await medico.getByRole('button', { name: 'Descartar' }).click()
+  await medico.getByRole('button', { name: 'Descartar' }).waitFor({ state: 'detached' })
+
+  // Desempenho soma os dois simulados finalizados, só da própria pessoa
+  await medico.getByRole('link', { name: 'Desempenho' }).click()
+  await titulo(medico, 'Desempenho')
+  await medico.locator('dl').getByText('67%').waitFor()
+  await medico.locator('.barras details').first().locator('summary').click()
+  await foto(medico, 'desempenho')
+  await medico.setViewportSize({ width: 390, height: 844 })
+  await semRolagemLateral(medico)
+  await foto(medico, 'desempenho-celular')
+  const vista = await abrir()
+  await entrar(vista, 'admin@teste.com', 'senha-da-ana')
+  await vista.getByRole('link', { name: 'Desempenho' }).click()
+  await vista.getByText('aparecem aqui depois das primeiras respostas').waitFor()
 
   // Suspenso perde o acesso
   await admin.getByRole('button', { name: 'Suspender' }).click()
@@ -179,14 +280,14 @@ try {
   await entrar(medico, 'medico@teste.com', 'senha-do-caio')
   await medico.getByText('E-mail ou senha incorretos.').waitFor()
   await entrar(medico, 'medico@teste.com', 'senha-refeita')
-  await titulo(medico, 'Provas')
+  await titulo(medico, 'Desempenho')
 
-  for (const p of [visitante, celular, medico, admin]) assert.deepEqual(p.erros, [])
+  for (const p of [visitante, celular, medico, admin, vista]) assert.deepEqual(p.erros, [])
   console.log('OK: fluxo completo passou. Fotos em', fotos)
 } finally {
   await navegador?.close()
-  if (deno) process.kill(-deno.pid)
+  deno?.kill()
   await web?.close()
   await api?.fechar()
-  execFileSync('dropdb', [banco])
+  await sql('postgres', `drop database if exists ${banco} with (force)`)
 }

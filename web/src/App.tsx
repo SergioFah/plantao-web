@@ -1,9 +1,13 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, NavLink, Route, Routes } from 'react-router'
 import { Aguardando } from './paginas/Aguardando'
+import { Desempenho } from './paginas/Desempenho'
 import { Entrar } from './paginas/Entrar'
 import { MinhaSenha } from './paginas/MinhaSenha'
+import { NovoSimulado } from './paginas/NovoSimulado'
 import { Provas } from './paginas/Provas'
+import { Simulado } from './paginas/Simulado'
+import { Simulados } from './paginas/Simulados'
 import { Usuarios } from './paginas/Usuarios'
 import { useSessao } from './sessao'
 import { supabase } from './supabase'
@@ -23,7 +27,9 @@ export function App() {
       <header className="topo">
         <NavLink to="/" className="marca">Plantão</NavLink>
         <nav aria-label="Principal">
-          <NavLink to="/" end>Provas</NavLink>
+          <NavLink to="/" end>Simulados</NavLink>
+          <NavLink to="/desempenho">Desempenho</NavLink>
+          <NavLink to="/provas">Provas</NavLink>
           {admin && <NavLink to="/importar">Importar</NavLink>}
           {admin && <NavLink to="/usuarios">Usuários</NavLink>}
           <NavLink to="/senha">Minha senha</NavLink>
@@ -33,7 +39,11 @@ export function App() {
       <main className="pagina">
         <Suspense fallback={<p role="status">Carregando…</p>}>
           <Routes>
-            <Route path="/" element={<Provas />} />
+            <Route path="/" element={<Simulados />} />
+            <Route path="/novo" element={<NovoSimulado />} />
+            <Route path="/simulado/:id" element={<Simulado />} />
+            <Route path="/desempenho" element={<Desempenho />} />
+            <Route path="/provas" element={<Provas />} />
             <Route path="/senha" element={<MinhaSenha />} />
             {admin && <Route path="/importar" element={<Importar />} />}
             {admin && <Route path="/usuarios" element={<Usuarios />} />}

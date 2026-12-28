@@ -33,6 +33,12 @@ Em [Authentication > Users](https://supabase.com/dashboard/project/kgdcpmafnmaks
 update public.perfis set papel = 'admin', status = 'ativo' where email = 'seu@email.com';
 ```
 
+## Simulados e desempenho
+
+- Cada pessoa só vê os próprios simulados e respostas; nem o admin vê os dos outros.
+- No modo estudo, a correção aparece a cada questão e a resposta é definitiva. No modo prova, `abrir_simulado` só entrega gabarito e comentários depois de finalizar.
+- O acerto não é gravado: é calculado contra o gabarito atual. Se a banca mudar o gabarito ou anular uma questão, reimporte a prova e o histórico se corrige.
+
 ## Rodar e publicar
 
 ```bash
@@ -56,7 +62,11 @@ server {
 
 ## Testes
 
-Precisam de um Postgres local, informado por `PGHOST`, `PGPORT` e `PGUSER`. Criam um banco temporário e o apagam no fim.
+Precisam de um Postgres local, informado por `PGHOST`, `PGPORT` e `PGUSER`. Criam um banco temporário e o apagam no fim. Com Docker:
+
+```bash
+docker run -d --rm --name plantao-teste -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:5499:5432 postgres:16
+```
 
 ```bash
 ./supabase/tests/rodar.sh
@@ -66,7 +76,7 @@ Precisam de um Postgres local, informado por `PGHOST`, `PGPORT` e `PGUSER`. Cria
 cd web && npm test
 ```
 
-O segundo usa Playwright e Deno (instalado pelo npm) e imita só a API do Supabase; as regras do banco e a função `usuarios` são as reais.
+O primeiro também precisa do `psql`. O segundo usa o Chrome instalado na máquina e o Deno (instalado pelo npm) e imita só a API do Supabase; as regras do banco e a função `usuarios` são as reais.
 
 ## Limites atuais
 

@@ -5,9 +5,10 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000000a', 'admin@teste', '{"full_name":"Admin"}'),
   ('00000000-0000-0000-0000-00000000000b', 'ativo@teste', '{}'),
   ('00000000-0000-0000-0000-00000000000c', 'pendente@teste', '{}'),
-  ('00000000-0000-0000-0000-00000000000d', 'bloqueado@teste', '{}');
+  ('00000000-0000-0000-0000-00000000000d', 'bloqueado@teste', '{}'),
+  ('00000000-0000-0000-0000-00000000000e', 'outro@teste', '{}');
 update perfis set papel = 'admin', status = 'ativo' where email = 'admin@teste';
-update perfis set status = 'ativo' where email = 'ativo@teste';
+update perfis set status = 'ativo' where email in ('ativo@teste', 'outro@teste');
 update perfis set status = 'bloqueado', papel = 'admin' where email = 'bloqueado@teste';
 
 create schema t;
@@ -59,7 +60,7 @@ select t.nega($$select importar_prova(jsonb_set(d, '{questoes,3,imagens}', '[{"a
 select t.nega($$select importar_prova(jsonb_set(d, '{versao_schema}', '"2.0"'), false) from t.json$$, 'versão desconhecida');
 
 -- admin gerencia os outros, não a si mesmo
-select t.igual((select count(*) from perfis), 4::bigint, 'admin vê todos os perfis');
+select t.igual((select count(*) from perfis), 5::bigint, 'admin vê todos os perfis');
 select t.nega($$update perfis set papel = 'aluno' where email = 'admin@teste'$$, 'admin se rebaixar');
 select t.nega($$update perfis set email = 'x' where email = 'ativo@teste'$$, 'admin trocar e-mail');
 
@@ -74,6 +75,60 @@ select t.nega($$insert into provas (slug, nome, especialidade, gabarito_status) 
 select t.nega($$select importar_prova(d, false) from t.json$$, 'ativo importar');
 select t.nega($$insert into perfis (id, email) values (gen_random_uuid(), 'x')$$, 'ativo criar perfil');
 
+-- simulado em modo prova: gabarito escondido até finalizar, resposta pode mudar
+select t.igual((select jsonb_array_length(mapa_questoes())), 79, 'mapa sem a anulada');
+create temp table s as select criar_simulado('prova', 'teste', (select array_agg(id order by numero) from questoes where numero <= 20)) as id;
+grant select on s to public;
+select t.igual((select total from simulados_resumo), 19, 'simulado sem a anulada');
+select t.igual((select count(*) from s, jsonb_array_elements(abrir_simulado(s.id) -> 'questoes') q
+  where q ? 'gabarito' or q ? 'ponto_chave' or (q -> 'alternativas')::text ~ 'correta|justificativa'), 0::bigint, 'prova aberta não entrega gabarito');
+update simulado_questoes set letra = 'A', segundos = 10;
+update simulado_questoes sq set letra = q.gabarito from questoes q where q.id = questao_id and ordem <= 10;
+update simulado_questoes sq set letra = case q.gabarito when 'A' then 'B' else 'A' end from questoes q where q.id = questao_id and ordem > 10;
+update simulado_questoes set letra = null where ordem = 19;
+select t.igual((select (respondidas, acertos)::text from simulados_resumo), '(18,)', 'acertos escondidos com a prova aberta');
+select t.igual((select desempenho() -> 'geral' ->> 'respostas'), '0', 'prova aberta não entra no desempenho');
+select t.nega($$update simulado_questoes set respondida_em = now() - interval '1 year'$$, 'falsificar data');
+select t.nega($$insert into simulados (usuario_id, modo, descricao) values ('00000000-0000-0000-0000-00000000000e', 'prova', 'x')$$, 'criar simulado para outro');
+select t.nega($$select criar_simulado('prova', 'x', '{}')$$, 'simulado vazio');
+select t.nega($$select criar_simulado('prova', 'x', array(select g::bigint from generate_series(1, 201) g))$$, 'simulado grande demais');
+
+-- outra pessoa e o admin não alcançam o simulado alheio
+select t.como('e');
+select t.igual((select count(*) from simulados) + (select count(*) from simulado_questoes) + (select count(*) from simulados_resumo), 0::bigint, 'outro não vê simulado alheio');
+select t.igual((select abrir_simulado(id) from s), null::jsonb, 'outro não abre simulado alheio');
+select t.igual((select finalizar_simulado(id) from s), false, 'outro não finaliza simulado alheio');
+select t.nega($$update simulado_questoes set letra = 'C'$$, 'outro responder');
+select t.nega($$delete from simulados$$, 'outro descartar');
+select t.nega($$insert into simulado_questoes (simulado_id, questao_id, ordem) select s.id, q.id, 99 from s, questoes q where numero = 50$$, 'outro acrescentar questão');
+select t.como('a');
+select t.igual((select count(*) from simulados), 0::bigint, 'admin não vê simulado alheio');
+
+select t.como('b');
+select t.igual((select finalizar_simulado(id) from s), true, 'dono finaliza');
+select t.igual((select (respondidas, acertos)::text from simulados_resumo), '(18,10)', 'nota depois de finalizar');
+select t.igual((select (desempenho() -> 'geral' ->> 'respostas') || '/' || (desempenho() -> 'geral' ->> 'acertos')), '18/10', 'desempenho geral');
+select t.igual((select sum((x ->> 'respostas')::int) from jsonb_array_elements(desempenho() -> 'temas') x), 18::bigint, 'temas somam o total');
+select t.igual((select string_agg(x ->> 'situacao', ',' order by x ->> 'situacao') from (select distinct on (x ->> 'situacao') x from jsonb_array_elements(mapa_questoes()) x) y), 'certa,errada,nova', 'mapa traz a situação');
+select t.igual((select count(*) from s, jsonb_array_elements(abrir_simulado(s.id) -> 'questoes') q where q ? 'gabarito'), 19::bigint, 'finalizado mostra gabarito');
+select t.nega($$update simulado_questoes set letra = 'C'$$, 'responder depois de finalizar');
+select t.nega($$update simulados set finalizado_em = null$$, 'reabrir simulado');
+select t.nega($$delete from simulados$$, 'descartar simulado finalizado');
+
+-- modo estudo: primeira resposta é definitiva
+create temp table e as select criar_simulado('estudo', 'estudo', (select array_agg(id) from questoes where numero in (30, 31))) as id;
+update simulado_questoes set letra = 'A' where simulado_id = (select id from e) and ordem = 1;
+select t.nega($$update simulado_questoes set letra = 'B' where simulado_id = (select id from e) and ordem = 1$$, 'trocar resposta no estudo');
+select t.igual((select desempenho() -> 'geral' ->> 'respostas'), '19', 'estudo conta na hora');
+delete from simulados where id = (select id from e);
+select t.igual((select count(*) from simulado_questoes), 19::bigint, 'descartar leva as respostas');
+
+-- anular uma questão depois corrige o histórico
+reset role;
+update questoes set gabarito = null, anulada = true where numero = 1;
+set role authenticated;
+select t.igual((select (total, acertos)::text from simulados_resumo), '(18,9)', 'anulação posterior sai da nota');
+
 -- pendente e bloqueado (mesmo com papel admin) não veem nada
 select t.como('c');
 select t.igual((select count(*) from questoes) + (select count(*) from provas) + (select count(*) from provas_resumo) + (select count(*) from temas), 0::bigint, 'pendente não lê conteúdo');
@@ -83,12 +138,19 @@ select t.como('d');
 select t.igual((select count(*) from questoes) + (select count(*) from provas_resumo), 0::bigint, 'bloqueado não lê');
 select t.nega($$select importar_prova(d, false) from t.json$$, 'admin bloqueado importar');
 select t.nega($$update perfis set status = 'ativo'$$, 'bloqueado se desbloquear');
+select t.nega($$insert into simulados (modo, descricao) values ('prova', 'x')$$, 'bloqueado criar simulado');
+reset role;
+update perfis set status = 'bloqueado' where email = 'ativo@teste';
+set role authenticated;
+select t.como('b');
+select t.igual((select count(*) from simulados), 0::bigint, 'suspenso perde o próprio histórico');
 
 -- sem login
 set role anon;
 select set_config('request.jwt.claims', '', false) \g /dev/null
-select t.nega('select * from ' || x, 'anônimo ler ' || x) from unnest(array['perfis','temas','provas','questoes','provas_resumo']) x;
+select t.nega('select * from ' || x, 'anônimo ler ' || x) from unnest(array['perfis','temas','provas','questoes','provas_resumo','simulados','simulado_questoes','simulados_resumo']) x;
 select t.nega($$select importar_prova(d) from t.json$$, 'anônimo importar');
+select t.nega('select ' || f, 'anônimo ' || f) from unnest(array['mapa_questoes()', 'desempenho()', 'abrir_simulado(1)', 'finalizar_simulado(1)', $$criar_simulado('prova', 'x', '{1}')$$]) f;
 
 reset role;
 \echo OK: todas as regras de acesso passaram
