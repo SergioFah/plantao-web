@@ -45,6 +45,10 @@ Em Provas, abra uma prova para ver, buscar e filtrar as questões. O admin pode 
 
 Reimportar a prova mantém a revisão só quando enunciado, alternativas e gabarito são iguais aos do arquivo. Se você corrigiu um desses no site, corrija também no `questoes.json`; a prévia da importação avisa quais revisões seriam refeitas.
 
+## Temas
+
+O `.zip` da skill leva a lista de temas da especialidade, e a importação cadastra os que faltam. A prévia mostra quais áreas entram. Tema que já existe não é renomeado pela importação. Tema usado numa questão e ausente da lista é recusado.
+
 ## Imagens
 
 A skill gera `provas/<slug>/<slug>.zip`, com o `questoes.json` e as imagens. Envie esse arquivo em Importar, sem descompactar. As imagens vão para a área privada `questoes` do Storage: só usuário ativo lê, só admin envia, ninguém altera nem apaga.

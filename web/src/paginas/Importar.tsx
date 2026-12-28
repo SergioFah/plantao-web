@@ -19,6 +19,7 @@ type Previa = {
   revisoes_preservadas: number
   revisoes_refazer: number[]
   fora_do_arquivo: number[]
+  temas_novos: { id: string; area: string; nome: string }[]
 }
 type Etapa =
   | { tipo: 'escolher' }
@@ -148,6 +149,7 @@ export default function Importar() {
             <li><b>Questões no arquivo:</b> {p.total}</li>
             <li><b>Novas:</b> {p.novas}</li>
             {envio.size > 0 && <li><b>Imagens:</b> {envio.size}</li>}
+            {p.temas_novos.length > 0 && <li><b>Temas que serão cadastrados:</b> {p.temas_novos.length} ({[...new Set(p.temas_novos.map((t) => t.area))].join(', ')})</li>}
             <Numeros titulo="Mudou o gabarito" itens={p.gabarito_mudou} />
             <Numeros titulo="Mudou o texto" itens={p.texto_mudou} />
             <Numeros titulo="Mudou a imagem" itens={p.imagem_mudou} />

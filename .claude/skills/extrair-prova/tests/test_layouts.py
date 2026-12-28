@@ -163,6 +163,53 @@ class Layouts(unittest.TestCase):
         self.assertTrue((self.p / "saida" / base["questoes"][6]["imagens"][0]["arquivo"]).exists())
         self.conferir(base, qs, gab)
 
+    def test_asterisco_na_letra_mantem_resposta_e_avisa(self):
+        qs = questoes(12, 4)
+        montar_prova(self.p / "p.pdf", qs, lambda i: f"QUESTÃO {i}\n", lambda l: f"({l}) ").c.save()
+        c = canvas.Canvas(str(self.p / "g.pdf"), pagesize=(W, H))
+        c.setFont("Helvetica", 9)
+        gab = "ABCDABCDABCD"
+        for i in range(6):  # tabela "1 A 7 C", com asterisco na 2 e anulada na 9
+            par = [(n, "Anulada" if n == 9 else gab[n - 1] + "*" * (n == 2)) for n in (i + 1, i + 7)]
+            c.drawString(50, H - 90 - i * 14, "    ".join(f"{n}  {x}" for n, x in par))
+        c.drawString(50, H - 200, "*Questão desconsiderada do cálculo dos resultados.")
+        c.save()
+        r, base = rodar(self.p, "--prova", self.p / "p.pdf", "--gabarito", self.p / "g.pdf")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.conferir(base, qs, gab[:8] + "*" + gab[9:])
+        self.assertIn("Q2: Gabarito B marcado com asterisco: *Questão desconsiderada", r.stdout)
+
+    def test_subscrito_fica_na_linha_e_area_livre_sai(self):
+        c = canvas.Canvas(str(self.p / "p.pdf"), pagesize=(W, H))
+        y = 60
+        for i in range(1, 11):
+            c.setFont("Helvetica", 10)
+            c.drawString(50, H - y, f"QUESTÃO {i}")
+            ini = "Paciente ficticio com SatO"
+            c.drawString(50, H - y - 12, ini)
+            x = 50 + c.stringWidth(ini, "Helvetica", 10)
+            c.setFont("Helvetica", 5.8)
+            c.drawString(x, H - y - 14.5, "2")
+            c.setFont("Helvetica", 10)
+            c.drawString(x + c.stringWidth("2", "Helvetica", 5.8), H - y - 12, " 90% em ar ambiente e sem")
+            c.drawString(50, H - y - 24, "outras queixas no momento do atendimento inicial.")
+            for j, l in enumerate("ABCD"):
+                c.drawString(50, H - y - 36 - j * 12, f"({l}) opcao {l}")
+            y += 90
+            if i % 5 == 0:
+                c.setFont("Helvetica-Bold", 9)
+                c.drawString(50, H - y, "ÁREA LIVRE")
+                c.showPage()
+                y = 60
+        c.save()
+        g = self.gabarito_tabela("g.pdf", [("X", "ABCDABCDAB")])
+        r, base = rodar(self.p, "--prova", self.p / "p.pdf", "--gabarito", g)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        for q in base["questoes"]:
+            self.assertIn("SatO2 90% em ar ambiente e sem outras", q["enunciado"])
+            self.assertEqual(q["alternativas"][3]["texto"], "opcao D")
+        self.assertNotIn("LIVRE", r.stdout)
+
     def test_falhas_nao_passam_em_silencio(self):
         qs = questoes(12)
         montar_prova(self.p / "p.pdf", qs, lambda i: f"{i}\n", lambda l: f"({l}) ").c.save()

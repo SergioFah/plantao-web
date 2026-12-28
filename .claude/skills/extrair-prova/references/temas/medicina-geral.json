@@ -1,0 +1,88 @@
+{
+  "especialidade": "medicina-geral",
+  "versao": 1,
+  "areas": [
+    {
+      "id": "clinica-medica",
+      "nome": "Clínica médica",
+      "temas": {
+        "cardiologia": "Cardiologia",
+        "pneumologia": "Pneumologia",
+        "endocrinologia": "Endocrinologia e metabolismo",
+        "infectologia": "Infectologia e HIV",
+        "gastro-hepatologia": "Gastroenterologia e hepatologia",
+        "hematologia": "Hematologia",
+        "nefrologia-eletrolitos": "Nefrologia e distúrbios eletrolíticos",
+        "osteometabolismo-reumatologia": "Osteometabolismo e reumatologia",
+        "dermatologia": "Dermatologia",
+        "neurologia": "Neurologia",
+        "emergencias-toxicologia": "Emergências clínicas e toxicologia"
+      }
+    },
+    {
+      "id": "cirurgia",
+      "nome": "Cirurgia",
+      "temas": {
+        "trauma-queimaduras": "Trauma e queimaduras",
+        "abdome-vias-biliares": "Abdome agudo e vias biliares",
+        "pos-operatorio": "Pós-operatório e complicações",
+        "anestesia-procedimentos": "Anestesia e procedimentos",
+        "urologia": "Urologia",
+        "ortopedia-coluna": "Ortopedia e coluna"
+      }
+    },
+    {
+      "id": "ginecologia-obstetricia",
+      "nome": "Ginecologia e obstetrícia",
+      "temas": {
+        "pre-natal": "Pré-natal e alto risco",
+        "urgencias-obstetricas": "Urgências obstétricas e sangramentos",
+        "parto-puerperio": "Parto e puerpério",
+        "ginecologia-geral": "Ginecologia geral",
+        "ist-dip": "IST e doença inflamatória pélvica",
+        "planejamento-reprodutivo": "Planejamento reprodutivo",
+        "oncologia-ginecologica": "Rastreamento e oncologia ginecológica"
+      }
+    },
+    {
+      "id": "pediatria",
+      "nome": "Pediatria",
+      "temas": {
+        "puericultura": "Puericultura e prevenção",
+        "vacinacao": "Vacinação",
+        "neonatologia": "Neonatologia",
+        "respiratorio": "Doenças respiratórias",
+        "infecciosas-exantematicas": "Infecciosas e exantemáticas",
+        "hematologia-oncologia": "Hematologia e oncologia",
+        "emergencias-pediatricas": "Emergências pediátricas",
+        "cirurgia-pediatrica": "Cirurgia pediátrica"
+      }
+    },
+    {
+      "id": "saude-mental",
+      "nome": "Saúde mental",
+      "temas": {
+        "humor-suicidio": "Humor e suicídio",
+        "alimentares": "Transtornos alimentares",
+        "personalidade": "Personalidade",
+        "trauma-ansiedade": "Ansiedade, trauma e crise",
+        "substancias": "Álcool e outras drogas",
+        "neurodesenvolvimento": "TDAH, autismo e neurodesenvolvimento",
+        "psicoses-raps": "Psicoses e rede de atenção psicossocial"
+      }
+    },
+    {
+      "id": "saude-coletiva",
+      "nome": "Medicina de família e saúde coletiva",
+      "temas": {
+        "atencao-primaria": "Organização e cuidado na atenção primária",
+        "promocao-rastreamento": "Promoção da saúde e rastreamento",
+        "epidemiologia": "Epidemiologia e bioestatística",
+        "vigilancia": "Vigilância e saúde do trabalhador",
+        "clima-desastres": "Clima e desastres",
+        "violencia": "Violência",
+        "etica-legal": "Ética, sigilo e documentos médicos"
+      }
+    }
+  ]
+}

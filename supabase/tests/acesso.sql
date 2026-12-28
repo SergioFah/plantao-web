@@ -68,6 +68,22 @@ select t.igual((select (status_revisao, revisado_por is null)::text from questoe
 
 -- arquivos ruins não entram, nem pela metade
 select t.nega($$select importar_prova(jsonb_set(d, '{questoes,5,tema}', '"humor/inventado"'), false) from t.json$$, 'tema inexistente');
+
+-- temas novos: só entram os descritos no arquivo; a prévia avisa e não grava
+create function pg_temp.com_tema(nome text) returns jsonb language sql as $$
+  select jsonb_set(d, '{questoes,5,tema}', '"area-nova/tema-novo"') || jsonb_build_object('temas', jsonb_build_array(
+    jsonb_build_object('id', 'area-nova/tema-novo', 'area', 'Área nova', 'nome', nome),
+    jsonb_build_object('id', 'humor/depressao', 'area', 'Outra', 'nome', 'Renomeado'))) from t.json $$;
+select t.igual((importar_prova(pg_temp.com_tema('Tema novo')) #>> '{temas_novos,0,id}'), 'psiquiatria/area-nova/tema-novo', 'prévia avisa tema novo');
+select t.igual((select count(*) from temas where area = 'Área nova'), 0::bigint, 'prévia não cadastra tema');
+select t.nega($$select importar_prova(pg_temp.com_tema(' '), false)$$, 'tema novo sem nome');
+select t.igual(jsonb_array_length(importar_prova(pg_temp.com_tema('Tema novo'), false) -> 'temas_novos'), 1, 'cadastra só o que falta');
+select t.igual((select nome from temas where id = 'psiquiatria/area-nova/tema-novo'), 'Tema novo', 'tema cadastrado');
+select t.igual((select nome from temas where id = 'psiquiatria/humor/depressao'), 'Depressão', 'importação não renomeia tema');
+select t.igual((select ordem = (select max(ordem) from temas) from temas where id = 'psiquiatria/area-nova/tema-novo'), true, 'tema novo vai para o fim');
+select t.nega($$update temas set nome = 'x'$$, 'admin renomear tema');
+select t.nega($$delete from temas$$, 'admin apagar tema');
+select importar_prova(d, false) from t.json \g /dev/null
 select t.nega($$select importar_prova(d #- '{questoes,3}', false) from t.json$$, 'arquivo sem uma questão que já existe');
 select t.nega($$select importar_prova(jsonb_set(d, '{questoes,79,habilidade}', '"x"'), false) from t.json$$, 'habilidade inválida');
 select t.nega($$select importar_prova(jsonb_set(d, '{questoes,3,imagens}', '[{"arquivo":"imagens/q004-1.png","descricao":"figura"}]'), false) from t.json$$, 'imagem fora do Storage');
@@ -109,6 +125,7 @@ select t.nega($$update perfis set papel = 'admin' where email = 'ativo@teste'$$,
 select t.nega($$update questoes set gabarito = 'A'$$, 'ativo alterar questão');
 select t.nega($$delete from questoes$$, 'ativo apagar questões');
 select t.nega($$insert into provas (slug, nome, especialidade, gabarito_status) values ('x', 'x', 'x', 'definitivo')$$, 'ativo criar prova');
+select t.nega($$insert into temas (id, especialidade, area, nome, ordem) values ('x', 'x', 'x', 'x', 1)$$, 'ativo criar tema');
 select t.nega($$select importar_prova(d, false) from t.json$$, 'ativo importar');
 select t.nega($$insert into perfis (id, email) values (gen_random_uuid(), 'x')$$, 'ativo criar perfil');
 

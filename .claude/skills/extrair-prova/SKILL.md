@@ -64,7 +64,7 @@ Grave lotes de cerca de 20 questões em `analise/lote-01.json`, `lote-02.json`..
 python3 scripts/montar.py provas/<slug> --parcial
 ```
 
-Especialidade sem lista de temas: proponha uma ao usuário antes de analisar. Os temas são fechados porque o percentual de acerto por tema depende de um nome só para cada assunto.
+Especialidade sem lista de temas: proponha uma ao usuário antes de analisar e grave em `references/temas/<especialidade>.json`, no formato das que existem. Códigos só com letras minúsculas sem acento e hífen. O `.zip` leva a lista, e o site cadastra os temas novos na importação. Os temas são fechados porque o percentual de acerto por tema depende de um nome só para cada assunto: use os existentes e acrescente só o que faltar, sem renomear códigos.
 
 ## 5. Montar e entregar
 

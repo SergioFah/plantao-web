@@ -309,6 +309,9 @@ try {
   comFigura.prova.nome = 'Prova com figura'
   comFigura.questoes = comFigura.questoes.slice(0, 3)
   for (const q of comFigura.questoes) q.chave = q.chave.replace(/^.*-q/, 'prova-com-figura-q')
+  // Especialidade que o banco não conhece: os temas entram pela importação
+  comFigura.prova.especialidade = 'especialidade-nova'
+  comFigura.temas = [...new Set(comFigura.questoes.flatMap((q) => [q.tema, ...q.temas_secundarios]))].map((id, i) => ({ id, area: 'Área inédita', nome: `Tema inédito ${i + 1}` }))
   comFigura.questoes[1].imagens = [{ arquivo: 'imagens/q002-1.png', descricao: 'Traçado de eletroencefalograma' }]
   comFigura.questoes[2].imagens = [{ arquivo: 'imagens/q003-1.png', descricao: 'Corte de ressonância' }]
   const png = (cor) => vista.evaluate((c) => { const t = document.createElement('canvas'); t.width = 900; t.height = 360; const x = t.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 360); x.strokeStyle = c; x.lineWidth = 3; x.beginPath(); for (let i = 0; i < 900; i++) x.lineTo(i, 180 + 90 * Math.sin(i / 14) * Math.sin(i / 90)); x.stroke(); return t.toDataURL('image/png').split(',')[1] }, cor).then((b) => Buffer.from(b, 'base64'))
@@ -324,6 +327,8 @@ try {
   await seletor.setInputFiles([await figura('q003-1.png', '#a00')])
   await titulo(vista, 'Conferir antes de importar')
   assert.equal(api.arquivos.size, 0, 'prévia enviou imagem')
+  await vista.getByText(`Temas que serão cadastrados: ${comFigura.temas.length} (Área inédita)`).waitFor()
+  await vista.screenshot({ path: join(fotos, 'importar-temas.png') })
   api.falharEnvio.ligado = true
   await vista.getByRole('button', { name: 'Importar 3 questões' }).click()
   await vista.getByText('A prova não foi gravada.').waitFor()
@@ -353,6 +358,7 @@ try {
   await vista.getByRole('link', { name: 'Provas', exact: true }).click()
   await vista.getByRole('link', { name: 'Prova com figura' }).click()
   await titulo(vista, 'Prova com figura')
+  await vista.getByText('Tema inédito 1').first().waitFor()
   await vista.locator('.comentada summary').nth(0).click()
   await vista.getByText('Resposta certa').waitFor()
   assert.equal(await vista.locator('.figura').count(), 0, 'questão 1 não tem figura')

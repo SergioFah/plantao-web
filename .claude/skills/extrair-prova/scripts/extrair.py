@@ -17,7 +17,7 @@ from pathlib import Path
 import pdfplumber
 
 LETRAS = "ABCDE"
-LIXO = re.compile(r"pcimarkpci|www\.\S+\.com|^\s*https?://", re.I)
+LIXO = re.compile(r"pcimarkpci|www\.\S+\.com|^\s*https?://|^\s*(?:[ÁA]REA LIVRE|RASCUNHO)\s*$", re.I)
 
 # Um estilo por formato de banca. O script escolhe o que explica mais questões.
 ESTILOS_QUESTAO = {
@@ -50,6 +50,24 @@ def faixa_paginas(texto, total):
 
 
 # ---------------------------------------------------------------- leitura
+
+def alinhar_subscritos(pagina):
+    """Põe índice e expoente (SatO₂, HCO₃⁻, mm³) na linha da letra a que estão colados.
+
+    Sem isso o "2" de SatO2, impresso mais baixo, vai parar no meio da linha seguinte.
+    """
+    ref = ant = None
+    for c in pagina.chars:
+        if not c["text"].strip():
+            continue
+        colado = ant and abs(c["x0"] - ant["x1"]) < 1.5
+        if ref and colado and c["size"] < 0.75 * ref["size"] and \
+                c["top"] < ref["bottom"] and c["bottom"] > ref["top"]:
+            c["top"], c["bottom"], c["doctop"] = ref["top"], ref["bottom"], ref["doctop"]
+        else:
+            ref = c
+        ant = c
+
 
 def linhas_de(regiao):
     try:
@@ -145,6 +163,8 @@ def achar_calha(regiao, largura):
 
 
 def ler_prova(pdf, numeros, pend):
+    for i in numeros:
+        alinhar_subscritos(pdf.pages[i - 1])
     # Texto girado (marca d'água) fica de fora.
     paginas = {i: pdf.pages[i - 1].filter(lambda o: o.get("upright", True)) for i in numeros}
     linhas_pag = {i: linhas_de(pg) for i, pg in paginas.items()}
@@ -326,7 +346,7 @@ def ler_gabarito(pdf, numeros):
         nonlocal atual, titulo
         for n, r in pares:
             if atual is None or n == 1 or n in atual["respostas"]:
-                atual = {"titulo": titulo, "respostas": {}}
+                atual = {"titulo": titulo, "respostas": {}, "legenda": []}
                 blocos.append(atual)
                 titulo = []
             atual["respostas"][n] = r
@@ -337,7 +357,7 @@ def ler_gabarito(pdf, numeros):
             if not linha or LIXO.search(linha):
                 continue
             tk = linha.split()
-            eh_resp = [t.upper() in ANULADA or re.fullmatch(r"[A-Ea-e](?:[/,][A-Ea-e])*", t) for t in tk]
+            eh_resp = [t.upper() in ANULADA or re.fullmatch(r"[A-Ea-e](?:\*|(?:[/,][A-Ea-e])*)", t) for t in tk]
             if nums and len(tk) == len(nums) and all(eh_resp):
                 registrar(zip(nums, (t.upper() for t in tk)))
                 nums = None
@@ -346,12 +366,15 @@ def ler_gabarito(pdf, numeros):
                 v = [int(t) for t in tk]
                 nums = v if v == list(range(v[0], v[0] + len(v))) else None
                 continue
-            pares = re.findall(r"(\d{1,3})\s*[-–.:)=]?\s*(ANULADA|NULA|[A-E*X#])(?=\s|$|[,;|])", linha, re.I)
-            if pares and not re.sub(r"\d{1,3}\s*[-–.:)=]?\s*(ANULADA|NULA|[A-E*X#])(?=\s|$|[,;|])|[\s,;|]", "", linha, flags=re.I):
+            pares = re.findall(r"(\d{1,3})\s*[-–.:)=]?\s*(ANULADA|NULA|[A-E]\*?|[*X#])(?=\s|$|[,;|])", linha, re.I)
+            if pares and not re.sub(r"\d{1,3}\s*[-–.:)=]?\s*(ANULADA|NULA|[A-E]\*?|[*X#])(?=\s|$|[,;|])|[\s,;|]", "", linha, flags=re.I):
                 registrar((int(n), r.upper()) for n, r in pares)
                 continue
-            if not re.match(r"^\*\s*quest", linha, re.I):  # legenda de anuladas do bloco anterior
-                titulo.append(linha)
+            if re.match(r"^\*\s*quest", linha, re.I):  # legenda do bloco anterior
+                if atual and linha not in atual["legenda"]:
+                    atual["legenda"].append(linha)
+                continue
+            titulo.append(linha)
     # Linhas de título comuns a quase todos os blocos não ajudam a distinguir.
     comuns = Counter(t for b in blocos for t in set(re.sub(r"\d+", "#", x) for x in b["titulo"]))
     for b in blocos:
@@ -419,7 +442,7 @@ def main():
     pend, saida = [], Path(a.saida)
     saida.mkdir(parents=True, exist_ok=True)
 
-    respostas, iguais = {}, []
+    respostas, iguais, legenda = {}, [], []
     if a.gabarito_manual:
         respostas = {int(k): v.upper() for k, v in json.loads(Path(a.gabarito_manual).read_text()).items()}
         pend.append({"nivel": "aviso", "questao": None, "msg": "Gabarito transcrito à mão: conferir contra o original."})
@@ -430,7 +453,7 @@ def main():
             for b in (sel or blocos):
                 print(f"  - {b['rotulo']}", file=sys.stderr)
             sys.exit(2)
-        respostas = sel[0]["respostas"]
+        respostas, legenda = sel[0]["respostas"], sel[0]["legenda"]
         iguais = [b["rotulo"] for b in blocos if b is not sel[0] and b["respostas"] == respostas]
         print("Gabarito usado:", sel[0]["rotulo"])
     else:
@@ -447,6 +470,11 @@ def main():
 
     for q in questoes:
         r = respostas.get(q["numero"])
+        if r and re.fullmatch(r"[A-E]\*", r):
+            # "A*" mantém a letra; o que o asterisco significa depende da legenda da banca.
+            r = r[0]
+            pend.append({"nivel": "aviso", "questao": q["numero"], "msg": f"Gabarito {r} marcado com asterisco: "
+                         + (" ".join(legenda) or "sem legenda reconhecida, ver o PDF") + " Registrar na ressalva."})
         q["anulada"] = r in ANULADA
         q["gabarito"] = r if r and r in LETRAS and len(r) == 1 else None
         if r is None:

@@ -53,9 +53,11 @@ def main():
 
     esp = base["prova"]["especialidade"]
     arq_temas = RAIZ / "references" / "temas" / f"{esp}.json"
-    temas = {}
+    temas, lista_temas = {}, []
     if arq_temas.exists():
-        temas = {f"{ar['id']}/{t}": f"{ar['nome']} › {n}" for ar in ler(arq_temas)["areas"] for t, n in ar["temas"].items()}
+        lista_temas = [{"id": f"{ar['id']}/{t}", "area": ar["nome"], "nome": n}
+                       for ar in ler(arq_temas)["areas"] for t, n in ar["temas"].items()]
+        temas = {t["id"]: f"{t['area']} › {t['nome']}" for t in lista_temas}
     else:
         erros.append(f"Não há lista de temas para a especialidade {esp!r} em references/temas/")
 
@@ -117,7 +119,7 @@ def main():
             "status_revisao": "nao_revisada",
         })
 
-    final = {"versao_schema": "1.0", "prova": base["prova"], "questoes": saida}
+    final = {"versao_schema": "1.0", "prova": base["prova"], "temas": lista_temas, "questoes": saida}
     try:
         from jsonschema import Draft202012Validator
     except ImportError:

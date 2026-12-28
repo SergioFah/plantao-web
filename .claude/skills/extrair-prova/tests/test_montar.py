@@ -46,6 +46,8 @@ class Montar(unittest.TestCase):
         self.assertEqual([a["correta"] for a in d["questoes"][0]["alternativas"]], [False, True, False, False])
         self.assertEqual({a["correta"] for a in d["questoes"][1]["alternativas"]}, {None})
         self.assertEqual(d["questoes"][0]["chave"], "prova-teste-q001")
+        # O site cadastra os temas a partir daqui.
+        self.assertIn({"id": "humor/depressao", "area": "Transtornos do humor", "nome": "Depressão"}, d["temas"])
 
     def test_barra_analises_ruins(self):
         so_tres = {l: f"Explicacao propria da alternativa {l}." for l in "ABC"}
