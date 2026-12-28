@@ -1,0 +1,34 @@
+{
+  "especialidade": "psiquiatria",
+  "versao": 1,
+  "areas": [
+    {"id": "humor", "nome": "Transtornos do humor", "temas": {
+      "depressao": "Depressão", "depressao-refrataria": "Depressão refratária", "bipolar": "Transtorno bipolar", "suicidio": "Suicídio e autolesão"}},
+    {"id": "psicoses", "nome": "Psicoses", "temas": {
+      "esquizofrenia": "Esquizofrenia", "transtorno-delirante": "Transtorno delirante", "outras-psicoses": "Outras psicoses", "catatonia": "Catatonia"}},
+    {"id": "ansiedade", "nome": "Ansiedade, TOC e trauma", "temas": {
+      "panico": "Transtorno de pânico", "tag": "Ansiedade generalizada", "ansiedade-social": "Ansiedade social e fobias", "toc": "TOC e relacionados", "trauma": "Estresse agudo e TEPT", "adaptacao-luto": "Adaptação e luto"}},
+    {"id": "somaticos-dissociativos", "nome": "Somáticos, factícios e dissociativos", "temas": {
+      "somaticos": "Sintomas somáticos e ansiedade de doença", "conversivo": "Transtorno conversivo", "facticio-simulacao": "Factício e simulação", "dissociativos": "Dissociativos, transe e possessão"}},
+    {"id": "personalidade", "nome": "Personalidade", "temas": {
+      "cluster-a": "Grupo A", "cluster-b": "Grupo B", "cluster-c": "Grupo C"}},
+    {"id": "substancias", "nome": "Substâncias e dependências", "temas": {
+      "alcool": "Álcool", "opioides": "Opioides", "estimulantes": "Cocaína e estimulantes", "sedativos": "Sedativos e benzodiazepínicos", "tabaco": "Tabaco", "outras-drogas": "Outras drogas", "comportamentais": "Jogo e dependências comportamentais"}},
+    {"id": "neurocognitivos", "nome": "Neurocognitivos", "temas": {
+      "alzheimer": "Doença de Alzheimer", "lewy-parkinson": "Lewy e Parkinson", "frontotemporal": "Demência frontotemporal", "outras-demencias": "Outras demências e causas reversíveis", "delirium": "Delirium"}},
+    {"id": "infancia", "nome": "Infância e adolescência", "temas": {
+      "tdah": "TDAH", "autismo": "Autismo e neurodesenvolvimento", "disruptivos": "Opositivo-desafiador e conduta", "eliminacao": "Transtornos da eliminação", "outros-infancia": "Outros da infância"}},
+    {"id": "alimentacao-sono-sexualidade", "nome": "Alimentação, sono e sexualidade", "temas": {
+      "alimentares": "Transtornos alimentares", "sono": "Transtornos do sono", "parafilias": "Parafilias", "sexualidade": "Disfunções sexuais e gênero"}},
+    {"id": "psicofarmacologia", "nome": "Psicofarmacologia", "temas": {
+      "antidepressivos": "Antidepressivos", "antipsicoticos": "Antipsicóticos", "estabilizadores": "Lítio e estabilizadores do humor", "ansioliticos": "Ansiolíticos e hipnóticos", "farmacogenetica": "Farmacogenética", "efeitos-adversos": "Efeitos adversos graves e interações"}},
+    {"id": "terapias", "nome": "Psicoterapias e terapias biológicas", "temas": {
+      "psicoterapias": "Psicoterapias", "terapias-biologicas": "ECT, EMT e psicocirurgia"}},
+    {"id": "interface-clinica", "nome": "Interface clínica", "temas": {
+      "neurologia": "Neurologia e neuropsiquiatria", "clinica-medica": "Clínica médica e interconsulta", "emergencias": "Emergências psiquiátricas"}},
+    {"id": "legal-etica", "nome": "Psiquiatria legal e ética", "temas": {
+      "forense": "Perícia e responsabilidade penal", "etica": "Ética médica", "internacao": "Internação e legislação"}},
+    {"id": "fundamentos", "nome": "Fundamentos", "temas": {
+      "psicopatologia": "Psicopatologia", "diagnostico": "Critérios e classificação", "epidemiologia": "Epidemiologia"}}
+  ]
+}

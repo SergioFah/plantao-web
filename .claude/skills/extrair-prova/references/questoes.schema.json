@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Prova com questões justificadas",
+  "description": "Contrato entre a skill extrair-prova e o painel de admin. Mudança incompatível exige nova versao_schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["versao_schema", "prova", "questoes"],
+  "properties": {
+    "versao_schema": {"const": "1.0"},
+    "prova": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slug", "nome", "banca", "orgao", "ano", "edicao", "data_aplicacao", "especialidade", "area", "tipo_caderno", "gabarito_status", "areas_com_gabarito_identico", "arquivos"],
+      "properties": {
+        "slug": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Chave única da prova; reimportar o mesmo slug atualiza."},
+        "nome": {"type": "string", "minLength": 3},
+        "banca": {"type": ["string", "null"]},
+        "orgao": {"type": ["string", "null"]},
+        "ano": {"type": ["integer", "null"], "minimum": 1980, "maximum": 2100},
+        "edicao": {"type": ["string", "null"]},
+        "data_aplicacao": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "especialidade": {"type": "string"},
+        "area": {"type": ["string", "null"]},
+        "tipo_caderno": {"type": ["string", "null"]},
+        "gabarito_status": {"enum": ["preliminar", "definitivo", "desconhecido"]},
+        "areas_com_gabarito_identico": {"type": "array", "items": {"type": "string"}},
+        "arquivos": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["arquivo", "papel", "sha256"],
+          "properties": {"arquivo": {"type": "string"}, "papel": {"enum": ["prova", "gabarito", "apoio"]}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}}}
+      }
+    },
+    "questoes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["chave", "numero", "pagina", "secao", "enunciado", "imagens", "alternativas", "gabarito", "anulada", "tema", "temas_secundarios", "habilidade", "ponto_chave", "ressalva", "concordancia", "fontes", "origem_justificativa", "status_revisao"],
+        "properties": {
+          "chave": {"type": "string", "description": "slug + número; use em UNIQUE para reimportar sem duplicar."},
+          "numero": {"type": "integer", "minimum": 1},
+          "pagina": {"type": "integer", "minimum": 1},
+          "secao": {"type": ["string", "null"]},
+          "enunciado": {"type": "string", "minLength": 15, "description": "Parágrafos separados por \\n."},
+          "imagens": {"type": "array", "items": {
+            "type": "object", "additionalProperties": false, "required": ["arquivo", "descricao"],
+            "properties": {"arquivo": {"type": "string"}, "descricao": {"type": "string", "minLength": 5}}}},
+          "alternativas": {"type": "array", "minItems": 2, "maxItems": 5, "items": {
+            "type": "object", "additionalProperties": false, "required": ["letra", "texto", "correta", "justificativa"],
+            "properties": {
+              "letra": {"enum": ["A", "B", "C", "D", "E"]},
+              "texto": {"type": "string", "minLength": 1},
+              "correta": {"type": ["boolean", "null"], "description": "null quando a questão foi anulada."},
+              "justificativa": {"type": "string", "minLength": 20}}}},
+          "gabarito": {"enum": ["A", "B", "C", "D", "E", null]},
+          "anulada": {"type": "boolean"},
+          "tema": {"type": "string", "pattern": "^[a-z-]+/[a-z-]+$", "description": "area/tema de references/temas/<especialidade>.json"},
+          "temas_secundarios": {"type": "array", "maxItems": 2, "items": {"type": "string", "pattern": "^[a-z-]+/[a-z-]+$"}},
+          "habilidade": {"enum": ["diagnostico", "tratamento", "exames", "conceito", "etica-legal"]},
+          "ponto_chave": {"type": "string", "minLength": 20},
+          "ressalva": {"type": ["string", "null"], "description": "Problema da questão ou do gabarito que o aluno precisa saber."},
+          "concordancia": {"enum": ["concorda", "incerta", "diverge"], "description": "Opinião da IA sobre o gabarito oficial. Nunca altera o gabarito."},
+          "fontes": {"type": "array", "items": {
+            "type": "object", "additionalProperties": false, "required": ["arquivo", "local"],
+            "properties": {"arquivo": {"type": "string"}, "local": {"type": "string", "description": "Página ou seção lida."}}}},
+          "origem_justificativa": {"enum": ["material_de_apoio", "conhecimento_geral"]},
+          "status_revisao": {"enum": ["nao_revisada", "aprovada", "corrigida"]}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+# Só o front entra na imagem: tudo fica de fora, menos o que está liberado abaixo.
+*
+!web
+!nginx.conf
+!.claude
+.claude/*
+!.claude/skills
+.claude/skills/*
+!.claude/skills/extrair-prova
+.claude/skills/extrair-prova/*
+!.claude/skills/extrair-prova/references
+.claude/skills/extrair-prova/references/*
+!.claude/skills/extrair-prova/references/questoes.schema.json
+web/node_modules
+web/dist
+web/testes
+web/.env*
