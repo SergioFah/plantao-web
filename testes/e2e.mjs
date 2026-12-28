@@ -1,0 +1,192 @@
+// Fluxo completo no navegador. Precisa de Postgres local (PGHOST, PGPORT, PGUSER) e Playwright.
+import assert from 'node:assert/strict'
+import { execFileSync, spawn } from 'node:child_process'
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { build, preview } from 'vite'
+import { CHAVE_SECRETA, subir } from './supabase-falso.mjs'
+
+const { chromium } = createRequire(import.meta.url)('playwright')
+const raiz = join(import.meta.dirname, '../..')
+const fotos = process.env.FOTOS ?? join(tmpdir(), 'simulados-fotos')
+mkdirSync(fotos, { recursive: true })
+const banco = `e2e_simulados_${process.pid}`
+const API = 54399, WEB = 54398, FUNCAO = 54397
+const jsonProva = join(raiz, 'provas/enare-2025-2026-psicoterapia/questoes.json')
+
+execFileSync('createdb', [banco])
+let api, web, navegador, deno
+try {
+  const sql = [join(raiz, 'supabase/tests/supabase_local.sql'),
+    ...readdirSync(join(raiz, 'supabase/migrations')).sort().map((m) => join(raiz, 'supabase/migrations', m))]
+  for (const f of sql) execFileSync('psql', ['-qX', '-v', 'ON_ERROR_STOP=1', '-d', banco, '-f', f])
+  api = await subir({ porta: API, banco, funcoes: `http://127.0.0.1:${FUNCAO}` })
+  deno = spawn(join(import.meta.dirname, '../node_modules/.bin/deno'), ['run', '--no-config', '--node-modules-dir=none', '--allow-net', '--allow-env', join(raiz, 'supabase/functions/usuarios/index.ts')], {
+    stdio: ['ignore', 'ignore', 'inherit'], detached: true,
+    env: { ...process.env, DENO_SERVE_ADDRESS: `tcp:127.0.0.1:${FUNCAO}`, SUPABASE_URL: `http://127.0.0.1:${API}`, SUPABASE_SECRET_KEYS: JSON.stringify({ default: CHAVE_SECRETA }) },
+  })
+  for (let i = 0; ; i++) {
+    if (await fetch(`http://127.0.0.1:${FUNCAO}`).then((r) => r.status === 405, () => false)) break
+    if (i > 150) throw new Error('a função não subiu')
+    await new Promise((ok) => setTimeout(ok, 200))
+  }
+
+  process.env.VITE_SUPABASE_URL = `http://127.0.0.1:${API}`
+  process.env.VITE_SUPABASE_KEY = 'sb_publishable_teste'
+  const outDir = join(tmpdir(), `simulados-dist-${process.pid}`)
+  await build({ logLevel: 'error', build: { outDir, emptyOutDir: true } })
+  web = await preview({ logLevel: 'error', build: { outDir }, preview: { port: WEB, host: '127.0.0.1', strictPort: true } })
+  navegador = await chromium.launch()
+
+  const URL_WEB = `http://127.0.0.1:${WEB}`
+  async function abrir(opcoes = {}) {
+    const ctx = await navegador.newContext({ viewport: { width: 1280, height: 800 }, ...opcoes })
+    const p = await ctx.newPage()
+    p.erros = []
+    p.on('pageerror', (e) => p.erros.push(e.message))
+    await p.goto(URL_WEB)
+    return p
+  }
+  const botao = (p, nome) => p.locator('form').getByRole('button', { name: nome })
+  async function entrar(p, email, senha) {
+    await p.getByLabel('E-mail').fill(email)
+    await p.getByLabel('Senha').fill(senha)
+    await botao(p, 'Entrar').click()
+  }
+  const titulo = (p, t) => p.getByRole('heading', { level: 1, name: t }).waitFor({ timeout: 5000 })
+  const semRolagemLateral = async (p) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'rolagem lateral')
+
+  // Login
+  const visitante = await abrir()
+  await titulo(visitante, 'Plantão')
+  await visitante.waitForTimeout(1900)
+  await visitante.screenshot({ path: join(fotos, 'login.png') })
+  await entrar(visitante, 'ninguem@teste.com', 'qualquer-senha')
+  await visitante.getByText('E-mail ou senha incorretos.').waitFor()
+  const celular = await abrir({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })
+  await celular.waitForTimeout(1900)
+  await semRolagemLateral(celular)
+  await celular.screenshot({ path: join(fotos, 'login-celular-escuro.png') })
+  await celular.setViewportSize({ width: 820, height: 1000 })
+  await celular.screenshot({ path: join(fotos, 'login-tablet.png') })
+  const sobrepostas = await celular.evaluate(() => {
+    const r = [...document.querySelectorAll('.linha')].map((l) => l.getBoundingClientRect())
+    return r.some((a, i) => r.some((b, j) => j > i && a.left < b.right && b.left < a.right && a.top < b.bottom - 1 && b.top < a.bottom - 1))
+  })
+  assert.ok(!sobrepostas, 'colunas da folha sobrepostas')
+
+  // Conta criada por fora do painel fica pendente
+  await api.criarConta('admin@teste.com', 'senha-da-ana', { full_name: 'Ana Admin' })
+  const admin = await abrir({ permissions: ['clipboard-read', 'clipboard-write'] })
+  await entrar(admin, 'admin@teste.com', 'senha-da-ana')
+  await titulo(admin, 'Falta liberar seu acesso')
+  await admin.screenshot({ path: join(fotos, 'aguardando.png') })
+  await api.pool.query(`update perfis set papel = 'admin', status = 'ativo' where email = 'admin@teste.com'`)
+  await admin.getByRole('button', { name: 'Verificar de novo' }).click()
+  await titulo(admin, 'Provas')
+
+  // Admin importa: arquivo ruim é recusado, o bom passa pela prévia
+  await titulo(admin, 'Provas')
+  await admin.getByRole('link', { name: 'Importar a primeira' }).click()
+  const ruim = JSON.parse(readFileSync(jsonProva))
+  ruim.questoes[4].alternativas[1].justificativa = 'curta'
+  delete ruim.questoes[9].tema
+  const enviar = (o) => admin.locator('input[type=file]').setInputFiles({ name: 'q.json', mimeType: 'application/json', buffer: Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)) })
+  await enviar('{quebrado')
+  await admin.getByText('não é um JSON válido').waitFor()
+  await enviar(ruim)
+  await admin.getByText('Questão 5 › alternativa B › justificativa: texto vazio ou curto demais').waitFor()
+  await admin.getByText('Questão 10: falta o campo "tema"').waitFor()
+  await admin.screenshot({ path: join(fotos, 'importar-erro.png') })
+  await enviar(readFileSync(jsonProva, 'utf8'))
+  await titulo(admin, 'Conferir antes de importar')
+  assert.equal((await api.pool.query('select count(*)::int n from questoes')).rows[0].n, 0, 'prévia gravou')
+  await admin.screenshot({ path: join(fotos, 'importar-previa.png') })
+  await admin.getByRole('button', { name: 'Importar 80 questões' }).click()
+  await titulo(admin, 'Prova importada')
+  assert.equal((await api.pool.query('select count(*)::int n from questoes')).rows[0].n, 80)
+  await admin.getByRole('link', { name: 'Ver provas' }).click()
+  await admin.getByText('80 questões em 1 prova.').waitFor()
+  await admin.screenshot({ path: join(fotos, 'provas.png') })
+
+  // Admin cria a conta do médico e entrega os dados
+  await admin.getByRole('link', { name: 'Usuários' }).click()
+  await admin.getByRole('button', { name: 'Novo usuário' }).click()
+  await admin.getByLabel('Nome').fill('Caio Médico')
+  await admin.getByLabel('E-mail').fill('admin@teste.com')
+  await admin.getByRole('button', { name: 'Criar usuário' }).click()
+  await admin.getByText('Já existe uma conta com este e-mail.').waitFor()
+  await admin.getByLabel('E-mail').fill('Medico@teste.com')
+  await admin.screenshot({ path: join(fotos, 'novo-usuario.png') })
+  await admin.getByRole('button', { name: 'Criar usuário' }).click()
+  await admin.getByRole('button', { name: 'Copiar acesso' }).click()
+  const copiado = await admin.evaluate(() => navigator.clipboard.readText())
+  const senhaDada = copiado.match(/^Senha: (\S{14})$/m)[1]
+  assert.match(copiado, /^E-mail: medico@teste.com$/m)
+  await admin.getByText('Caio Médico').waitFor()
+  await admin.screenshot({ path: join(fotos, 'usuarios.png'), fullPage: true })
+
+  // Médico entra direto e troca a senha
+  const medico = await abrir()
+  await entrar(medico, 'medico@teste.com', senhaDada)
+  await medico.getByText('80 questões em 1 prova.').waitFor()
+  await medico.getByRole('link', { name: 'Minha senha' }).click()
+  await medico.getByLabel('Senha nova').fill('curta')
+  await medico.getByRole('button', { name: 'Trocar senha' }).click()
+  assert.equal(api.contas.get('medico@teste.com').senha, senhaDada, 'aceitou senha curta')
+  await medico.getByLabel('Senha nova').fill('senha-do-caio')
+  await medico.getByRole('button', { name: 'Trocar senha' }).click()
+  await medico.getByText('Senha trocada.').waitFor()
+  assert.equal(api.contas.get('medico@teste.com').senha, 'senha-do-caio')
+
+  // A função recusa quem não é admin, sem depender da tela
+  const chamar = (token, corpo) => fetch(`http://127.0.0.1:${API}/functions/v1/usuarios`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: JSON.stringify(corpo) })
+  const tokenDe = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('sb-127-auth-token')).access_token)
+  const idAdmin = api.contas.get('admin@teste.com').id
+  const invasao = { acao: 'senha', id: idAdmin, senha: 'senha-roubada' }
+  for (const t of [await tokenDe(medico), 'sb_publishable_teste', '']) assert.equal((await chamar(t, invasao)).status, 403)
+  await api.pool.query(`update perfis set status = 'bloqueado' where id = $1`, [idAdmin])
+  assert.equal((await chamar(await tokenDe(admin), invasao)).status, 403, 'admin suspenso usou a função')
+  await api.pool.query(`update perfis set status = 'ativo' where id = $1`, [idAdmin])
+  assert.equal(api.contas.get('admin@teste.com').senha, 'senha-da-ana')
+  const doAdmin = await tokenDe(admin)
+  for (const ruim of [null, { acao: 'senha', id: idAdmin, senha: 'curta' }, { acao: 'senha', id: '../x', senha: 'senha-longa-ok' }, { acao: 'apagar', senha: 'senha-longa-ok' }])
+    assert.equal((await chamar(doAdmin, ruim)).status, 400)
+  assert.equal(await medico.getByRole('link', { name: 'Importar' }).count(), 0)
+  await medico.goto(`http://127.0.0.1:${WEB}/importar`)
+  await titulo(medico, 'Provas')
+  await medico.setViewportSize({ width: 390, height: 844 })
+  await semRolagemLateral(medico)
+  await medico.screenshot({ path: join(fotos, 'provas-celular.png') })
+
+  // Suspenso perde o acesso
+  await admin.getByRole('button', { name: 'Suspender' }).click()
+  await admin.getByRole('button', { name: 'Reativar' }).waitFor()
+  await medico.reload()
+  await titulo(medico, 'Acesso suspenso')
+
+  // Admin define senha nova: a antiga para de funcionar
+  await medico.getByRole('button', { name: 'Sair' }).click()
+  await admin.getByRole('button', { name: 'Fechar' }).click()
+  await admin.getByRole('button', { name: 'Reativar' }).click()
+  await admin.getByRole('button', { name: 'Suspender' }).waitFor()
+  await admin.getByRole('button', { name: 'Nova senha' }).click()
+  await admin.getByLabel('Senha').fill('senha-refeita')
+  await admin.getByRole('button', { name: 'Definir senha' }).click()
+  await admin.getByText('Envie estes dados à pessoa').waitFor()
+  await entrar(medico, 'medico@teste.com', 'senha-do-caio')
+  await medico.getByText('E-mail ou senha incorretos.').waitFor()
+  await entrar(medico, 'medico@teste.com', 'senha-refeita')
+  await titulo(medico, 'Provas')
+
+  for (const p of [visitante, celular, medico, admin]) assert.deepEqual(p.erros, [])
+  console.log('OK: fluxo completo passou. Fotos em', fotos)
+} finally {
+  await navegador?.close()
+  if (deno) process.kill(-deno.pid)
+  await web?.close()
+  await api?.fechar()
+  execFileSync('dropdb', [banco])
+}
